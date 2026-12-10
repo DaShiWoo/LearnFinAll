@@ -27,9 +27,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -64,6 +66,9 @@ import com.example.data.model.AppTab
 import com.example.ui.FinDataViewModel
 import com.example.ui.components.FinDataTopHeader
 import com.example.ui.components.StreakFreezeDialog
+import com.example.ui.labs.ArenaScreen
+import com.example.ui.labs.JoinXrayLabScreen
+import com.example.ui.labs.LAB_ID_JOIN_XRAY
 import com.example.ui.screens.AiAuditContent
 import com.example.ui.screens.LibraryImportScreen
 import com.example.ui.screens.TodayScreen
@@ -384,6 +389,30 @@ fun FinDataApp(
                                         }
                                     }
                                 )
+
+                                AppTab.ARENA -> {
+                                    if (uiState.activeLabId == LAB_ID_JOIN_XRAY) {
+                                        JoinXrayLabScreen(
+                                            completedLabMissions = uiState.completedLabMissions,
+                                            onMissionSolved = { missionId, xp ->
+                                                viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    if (awarded) {
+                                                        showMessage("Місію пройдено! +$xp XP нараховано")
+                                                    }
+                                                }
+                                            },
+                                            onCopyCode = { code ->
+                                                copyToClipboard("JOIN-Рентген SQL", code, "T-SQL скопійовано")
+                                            },
+                                            onBack = viewModel::closeLab
+                                        )
+                                    } else {
+                                        ArenaScreen(
+                                            completedLabMissions = uiState.completedLabMissions,
+                                            onOpenLab = viewModel::openLab
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -428,5 +457,12 @@ private enum class NavItemSpec(
         selectedIcon = Icons.Filled.LibraryBooks,
         unselectedIcon = Icons.Outlined.LibraryBooks,
         testTag = "nav_tab_library"
+    ),
+    ARENA(
+        tab = AppTab.ARENA,
+        label = "Арена",
+        selectedIcon = Icons.Filled.SportsEsports,
+        unselectedIcon = Icons.Outlined.SportsEsports,
+        testTag = "nav_tab_arena"
     )
 }

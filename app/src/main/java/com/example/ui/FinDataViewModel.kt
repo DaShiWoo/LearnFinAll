@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.FinDataDatabase
@@ -49,7 +50,9 @@ data class FinDataUiState(
     val filteredAuditLessons: List<Lesson> = emptyList(),
     val showStreakDialog: Boolean = false,
     val showImportDialog: Boolean = false,
-    val lastImportResult: ImportResult? = null
+    val lastImportResult: ImportResult? = null,
+    val completedLabMissions: Set<String> = emptySet(),
+    val activeLabId: String? = null
 )
 
 private data class LocalInteractionState(
@@ -64,7 +67,8 @@ private data class LocalInteractionState(
     val selectedAuditTag: String? = null,
     val showStreakDialog: Boolean = false,
     val showImportDialog: Boolean = false,
-    val lastImportResult: ImportResult? = null
+    val lastImportResult: ImportResult? = null,
+    val activeLabId: String? = null
 )
 
 private data class PersistedSnapshot(
@@ -79,7 +83,8 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
 
     private val repository = FinDataRepository(
         database = FinDataDatabase.getInstance(application),
-        assetManager = application.assets
+        assetManager = application.assets,
+        labsPrefs = application.getSharedPreferences(FinDataRepository.LABS_PREFS_NAME, Context.MODE_PRIVATE)
     )
     private val interactionState = MutableStateFlow(LocalInteractionState())
     private val initialized = MutableStateFlow(false)
@@ -109,8 +114,9 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
 
     val uiState: StateFlow<FinDataUiState> = combine(
         persistedSnapshot,
+        repository.completedLabMissionsFlow,
         interactionState
-    ) { persisted, local ->
+    ) { persisted, completedLabMissions, local ->
         val now = System.currentTimeMillis()
         val lessons = persisted.lessons
         val progressMap = persisted.progressMap
@@ -229,7 +235,9 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
             filteredAuditLessons = filteredAudit,
             showStreakDialog = local.showStreakDialog,
             showImportDialog = local.showImportDialog,
-            lastImportResult = local.lastImportResult
+            lastImportResult = local.lastImportResult,
+            completedLabMissions = completedLabMissions,
+            activeLabId = local.activeLabId
         )
     }.stateIn(
         scope = viewModelScope,
@@ -244,7 +252,31 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 state.energyMode
             }
-            state.copy(selectedTab = tab, energyMode = updatedMode)
+            state.copy(
+                selectedTab = tab,
+                energyMode = updatedMode,
+                activeLabId = if (tab != AppTab.ARENA) null else state.activeLabId
+            )
+        }
+    }
+
+    fun openLab(labId: String) {
+        interactionState.update {
+            it.copy(
+                selectedTab = AppTab.ARENA,
+                activeLabId = labId
+            )
+        }
+    }
+
+    fun closeLab() {
+        interactionState.update { it.copy(activeLabId = null) }
+    }
+
+    fun awardLabXp(missionId: String, xp: Int, onResult: (awarded: Boolean) -> Unit) {
+        viewModelScope.launch {
+            val awarded = repository.awardLabXp(missionId, xp)
+            onResult(awarded)
         }
     }
 

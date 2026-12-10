@@ -182,7 +182,8 @@ enum class EnergyMode {
 enum class AppTab {
     TODAY,
     AUDIT,
-    LIBRARY
+    LIBRARY,
+    ARENA
 }
 
 data class ImportResult(

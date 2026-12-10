@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import android.content.SharedPreferences
 import android.content.res.AssetManager
 import com.example.data.fsrs.FsrsScheduler
 import com.example.data.local.CheckedRedFlagEntity
@@ -22,6 +23,9 @@ import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.Calendar
@@ -31,6 +35,7 @@ import java.util.concurrent.TimeUnit
 class FinDataRepository(
     private val database: FinDataDatabase,
     private val assetManager: AssetManager? = null,
+    private val labsPrefs: SharedPreferences? = null,
     private val fsrsScheduler: FsrsScheduler = FsrsScheduler()
 ) {
     private val lessonDao = database.lessonDao()
@@ -63,6 +68,15 @@ class FinDataRepository(
     }
 
     val checkedRedFlagsFlow: Flow<Set<String>> = checkedRedFlagDao.observeAllFlagKeys().map { it.toSet() }
+
+    private val _completedLabMissionsFlow = MutableStateFlow(readCompletedLabMissions())
+    val completedLabMissionsFlow: StateFlow<Set<String>> = _completedLabMissionsFlow.asStateFlow()
+
+    private fun readCompletedLabMissions(): Set<String> {
+        return labsPrefs?.getStringSet(KEY_COMPLETED_LAB_MISSIONS, emptySet())
+            ?.toSet()
+            ?: emptySet()
+    }
 
     fun previewFsrsIntervals(
         current: LessonProgress?,
@@ -331,6 +345,55 @@ class FinDataRepository(
         true
     }
 
+    suspend fun awardLabXp(
+        missionId: String,
+        xp: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean = withContext(Dispatchers.IO) {
+        val currentCompleted = if (labsPrefs != null) {
+            readCompletedLabMissions()
+        } else {
+            _completedLabMissionsFlow.value
+        }
+        if (missionId in currentCompleted) {
+            return@withContext false
+        }
+
+        val updatedCompleted = HashSet(currentCompleted).apply { add(missionId) }
+        labsPrefs?.edit()?.putStringSet(KEY_COMPLETED_LAB_MISSIONS, updatedCompleted)?.apply()
+        _completedLabMissionsFlow.value = updatedCompleted.toSet()
+
+        reconcileStreakForToday(nowMillis)
+        val today = currentEpochDay(nowMillis)
+        val currentStreakEntity = streakDao.getStreakStateOnce() ?: defaultStreakEntity(today)
+
+        val alreadyActiveToday = currentStreakEntity.lastActiveEpochDay == today
+        val updatedStreak = if (alreadyActiveToday) {
+            currentStreakEntity.currentStreak.coerceAtLeast(1)
+        } else {
+            currentStreakEntity.currentStreak + 1
+        }
+        val updatedBest = maxOf(currentStreakEntity.bestStreak, updatedStreak)
+        val rechargedGrace = if (!alreadyActiveToday && updatedStreak > 0 && updatedStreak % 5 == 0) {
+            (currentStreakEntity.graceDaysRemaining + 1).coerceAtMost(currentStreakEntity.maxGraceDays)
+        } else {
+            currentStreakEntity.graceDaysRemaining
+        }
+
+        streakDao.upsertStreakState(
+            currentStreakEntity.copy(
+                currentStreak = updatedStreak,
+                bestStreak = updatedBest,
+                graceDaysRemaining = rechargedGrace,
+                lastActiveEpochDay = today,
+                totalXp = currentStreakEntity.totalXp + xp.coerceAtLeast(0),
+                todayEpochDay = today,
+                freezeUsedRecently = false
+            )
+        )
+        true
+    }
+
     suspend fun importFromJson(rawJson: String): ImportResult = withContext(Dispatchers.IO) {
         val trimmed = rawJson.trim()
         if (trimmed.isEmpty()) {
@@ -559,5 +622,7 @@ class FinDataRepository(
 
     companion object {
         const val BUNDLED_UA_LESSONS_ASSET = "ua_lessons_v2.json"
+        const val LABS_PREFS_NAME = "findata_labs_prefs"
+        private const val KEY_COMPLETED_LAB_MISSIONS = "completed_lab_missions"
     }
 }

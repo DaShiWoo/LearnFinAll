@@ -12,6 +12,12 @@ import com.example.data.model.FsrsCardState
 import com.example.data.model.FsrsRating
 import com.example.data.model.LessonStatus
 import com.example.data.repository.FinDataRepository
+import com.example.ui.labs.JOIN_XRAY_MISSIONS
+import com.example.ui.labs.JoinType
+import com.example.ui.labs.RightProtection
+import com.example.ui.labs.StatusFilter
+import com.example.ui.labs.evaluateJoinXray
+import com.example.ui.labs.generateJoinXraySql
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -237,5 +243,91 @@ class ExampleRobolectricTest {
     } finally {
       db.close()
     }
+  }
+
+  @Test
+  fun `awardLabXp grants XP and updates streak once per mission via SharedPreferences`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val prefs = context.getSharedPreferences(FinDataRepository.LABS_PREFS_NAME, Context.MODE_PRIVATE)
+    prefs.edit().clear().commit()
+    val db = Room.inMemoryDatabaseBuilder(context, FinDataDatabase::class.java)
+      .allowMainThreadQueries()
+      .build()
+    try {
+      val repo = FinDataRepository(database = db, assetManager = context.assets, labsPrefs = prefs)
+      val firstAward = repo.awardLabXp("lab_join_xray_m1", 40)
+      assertTrue(firstAward)
+      val streakAfterFirst = db.streakDao().getStreakStateOnce()!!
+      assertEquals(40, streakAfterFirst.totalXp)
+      assertEquals(1, streakAfterFirst.currentStreak)
+      assertEquals(1, streakAfterFirst.bestStreak)
+      assertTrue("lab_join_xray_m1" in repo.completedLabMissionsFlow.value)
+
+      // Repeat call on same mission must return false and add 0 XP
+      val secondAward = repo.awardLabXp("lab_join_xray_m1", 40)
+      assertFalse(secondAward)
+      assertEquals(40, db.streakDao().getStreakStateOnce()!!.totalXp)
+
+      // Fresh repository instance reading the same SharedPreferences remembers completion
+      val reloadedRepo = FinDataRepository(database = db, assetManager = context.assets, labsPrefs = prefs)
+      assertTrue("lab_join_xray_m1" in reloadedRepo.completedLabMissionsFlow.value)
+      assertFalse(reloadedRepo.awardLabXp("lab_join_xray_m1", 40))
+
+      // Different mission grants XP without double-incrementing streak on the same day
+      assertTrue(reloadedRepo.awardLabXp("lab_join_xray_m3", 50))
+      val afterSecondMission = db.streakDao().getStreakStateOnce()!!
+      assertEquals(90, afterSecondMission.totalXp)
+      assertEquals(1, afterSecondMission.currentStreak)
+    } finally {
+      prefs.edit().clear().commit()
+      db.close()
+    }
+  }
+
+  @Test
+  fun `join xray simulator evaluates all 3 missions accurately`() {
+    // Mission 1: Fan-out (LEFT + NONE -> 4 rows, 280k, #101 duplicated) -> solved by CTE_GROUP_BY
+    val m1 = JOIN_XRAY_MISSIONS[0]
+    val m1Initial = evaluateJoinXray(m1.initialConfig)
+    assertFalse(m1.isSolved(m1Initial))
+    assertEquals(4, m1Initial.rows.size)
+    assertEquals(280_000, m1Initial.sumOrders)
+    assertEquals(setOf(101), m1Initial.duplicateOrderIds)
+
+    val m1SolvedConfig = m1.initialConfig.copy(rightProtection = RightProtection.CTE_GROUP_BY)
+    val m1Solved = evaluateJoinXray(m1SolvedConfig)
+    assertTrue(m1.isSolved(m1Solved))
+    assertEquals(3, m1Solved.rows.size)
+    assertEquals(180_000, m1Solved.sumOrders)
+    assertEquals(100_000, m1Solved.sumPaid)
+    assertTrue(m1Solved.duplicateOrderIds.isEmpty())
+
+    // Mission 2: Dropped unpaid orders (INNER + CTE -> 1 row, 100k, 2 dropped) -> solved by LEFT JOIN
+    val m2 = JOIN_XRAY_MISSIONS[1]
+    val m2Initial = evaluateJoinXray(m2.initialConfig)
+    assertFalse(m2.isSolved(m2Initial))
+    assertEquals(1, m2Initial.rows.size)
+    assertEquals(2, m2Initial.droppedOrdersCount)
+
+    val m2Solved = evaluateJoinXray(m2.initialConfig.copy(joinType = JoinType.LEFT))
+    assertTrue(m2.isSolved(m2Solved))
+    assertEquals(3, m2Solved.rows.size)
+    assertEquals(180_000, m2Solved.sumOrders)
+
+    // Mission 3: NULL trap in WHERE (status <> 'CANCELLED' drops #102 NULL -> 1 row, 100k) -> solved by ISNULL
+    val m3 = JOIN_XRAY_MISSIONS[2]
+    val m3Initial = evaluateJoinXray(m3.initialConfig)
+    assertFalse(m3.isSolved(m3Initial))
+    assertEquals(1, m3Initial.rows.size)
+    assertEquals(100_000, m3Initial.sumOrders)
+    assertEquals(listOf(102, 103), m3Initial.droppedOrderIds)
+
+    val m3SolvedConfig = m3.initialConfig.copy(statusFilter = StatusFilter.ISNULL_NOT_EQUAL_CANCELLED)
+    val m3Solved = evaluateJoinXray(m3SolvedConfig)
+    assertTrue(m3.isSolved(m3Solved))
+    assertEquals(2, m3Solved.rows.size)
+    assertEquals(150_000, m3Solved.sumOrders)
+    assertEquals(listOf(103), m3Solved.droppedOrderIds)
+    assertTrue(generateJoinXraySql(m3SolvedConfig).contains("ISNULL(o.status, '') <> 'CANCELLED'"))
   }
 }
