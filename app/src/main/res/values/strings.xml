@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">FinData Gym</string>
+    <string name="tab_today">Сьогодні</string>
+    <string name="tab_audit">Аудит ШІ</string>
+    <string name="tab_library">База / Імпорт</string>
+    <string name="mode_fatigue">Голова квадратна (2 хв)</string>
+    <string name="mode_standard">Норм (5 хв)</string>
+    <string name="mode_audit">Перевірка задачі</string>
+    <string name="streak_freeze_title">Заморозка серії</string>
+    <string name="copy_prompt">Копіювати промпт</string>
+    <string name="copy_code">Копіювати код</string>
+    <string name="copied_prompt">Промпт скопійовано</string>
+    <string name="copied_code">Код скопійовано</string>
+    <string name="action_remembered">Запам\u2019ятав (далі)</string>
+    <string name="action_confused">Плутаюсь (повторити завтра)</string>
+    <string name="import_lessons">Імпорт уроків (JSON)</string>
+    <string name="export_progress">Експорт прогресу (JSON)</string>
+</resources>

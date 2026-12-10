@@ -1,0 +1,410 @@
+package com.example
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Color as AndroidColor
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.model.AppTab
+import com.example.ui.FinDataViewModel
+import com.example.ui.components.FinDataTopHeader
+import com.example.ui.components.StreakFreezeDialog
+import com.example.ui.screens.AiAuditContent
+import com.example.ui.screens.LibraryImportScreen
+import com.example.ui.screens.TodayScreen
+import com.example.ui.theme.FinDataGymTheme
+import com.example.ui.theme.Sky300
+import com.example.ui.theme.Sky400
+import com.example.ui.theme.SkyContainer
+import com.example.ui.theme.Slate700
+import com.example.ui.theme.Slate800
+import com.example.ui.theme.Slate850
+import com.example.ui.theme.Slate900
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        )
+        setContent {
+            FinDataGymTheme {
+                FinDataApp()
+            }
+        }
+    }
+}
+
+@Composable
+fun FinDataApp(
+    viewModel: FinDataViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var pendingExportJson by remember { mutableStateOf<String?>(null) }
+
+    fun showMessage(message: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+                message = message,
+                duration = SnackbarDuration.Short
+            )
+        }
+    }
+
+    fun copyToClipboard(label: String, text: String, toastMessage: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+        showMessage(toastMessage)
+    }
+
+    // Zero-permission SAF JSON file picker
+    val openJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val rawText = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            }.getOrNull()
+
+            if (rawText.isNullOrBlank()) {
+                showMessage("Не вдалося прочитати вибраний файл.")
+            } else {
+                viewModel.importLessonsJson(rawText) { res ->
+                    val msg = buildString {
+                        if (res.lessonsAdded > 0) append("Додано уроків: ${res.lessonsAdded}")
+                        if (res.progressRestored > 0) {
+                            if (isNotEmpty()) append(" · ")
+                            append("Відновлено прогрес: ${res.progressRestored}")
+                        }
+                        if (isEmpty()) append("Імпорт завершено")
+                    }
+                    showMessage(msg)
+                }
+            }
+        }
+    }
+
+    // Zero-permission SAF JSON backup export
+    val createJsonBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val json = pendingExportJson
+        pendingExportJson = null
+        if (uri != null && json != null) {
+            val saved = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                }
+            }.isSuccess
+            showMessage(
+                if (saved) "Бекап прогресу збережено у JSON" else "Помилка збереження файлу"
+            )
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useNavigationRail = maxWidth >= 700.dp
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Slate900,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        containerColor = Slate800,
+                        contentColor = TextPrimary,
+                        actionColor = Sky400
+                    )
+                }
+            },
+            bottomBar = {
+                if (!useNavigationRail) {
+                    Column {
+                        HorizontalDivider(color = Slate700.copy(alpha = 0.65f))
+                        NavigationBar(
+                            containerColor = Slate850,
+                            tonalElevation = 0.dp,
+                            windowInsets = WindowInsets.navigationBars
+                        ) {
+                            NavItemSpec.entries.forEach { item ->
+                                val selected = uiState.selectedTab == item.tab
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { viewModel.selectTab(item.tab) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                            contentDescription = item.label
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = item.label,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = Sky400,
+                                        selectedTextColor = Sky300,
+                                        indicatorColor = SkyContainer,
+                                        unselectedIconColor = TextMuted,
+                                        unselectedTextColor = TextMuted
+                                    ),
+                                    modifier = Modifier.testTag(item.testTag)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useNavigationRail) {
+                    NavigationRail(
+                        containerColor = Slate850,
+                        modifier = Modifier.fillMaxHeight()
+                    ) {
+                        NavItemSpec.entries.forEach { item ->
+                            val selected = uiState.selectedTab == item.tab
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { viewModel.selectTab(item.tab) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                        contentDescription = item.label
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = item.label,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                },
+                                colors = NavigationRailItemDefaults.colors(
+                                    selectedIconColor = Sky400,
+                                    selectedTextColor = Sky300,
+                                    indicatorColor = SkyContainer,
+                                    unselectedIconColor = TextMuted,
+                                    unselectedTextColor = TextMuted
+                                ),
+                                modifier = Modifier.testTag(item.testTag)
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .widthIn(max = 640.dp)
+                            .then(if (useNavigationRail) Modifier.statusBarsPadding() else Modifier)
+                    ) {
+                        FinDataTopHeader(
+                            streakState = uiState.streakState,
+                            onStreakClick = { viewModel.setShowStreakDialog(true) }
+                        )
+
+                        if (uiState.isLoading) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = Sky400)
+                            }
+                        } else {
+                            when (uiState.selectedTab) {
+                                AppTab.TODAY -> TodayScreen(
+                                    uiState = uiState,
+                                    onSelectEnergyMode = viewModel::selectEnergyMode,
+                                    onSetCardStep = viewModel::setCardStep,
+                                    onSelectOption = viewModel::selectScenarioOption,
+                                    onCompleteLesson = { remembered ->
+                                        viewModel.completeCurrentLesson(remembered)
+                                        showMessage(
+                                            if (remembered) {
+                                                "Записано! Повторення заплановано"
+                                            } else {
+                                                "Повернули в чергу на завтра"
+                                            }
+                                        )
+                                    },
+                                    onClearPinnedLesson = viewModel::clearPinnedLesson,
+                                    onStartQuickReview = viewModel::startQuickReviewAnyCard,
+                                    onOpenLibraryTab = { viewModel.selectTab(AppTab.LIBRARY) },
+                                    onCopyCode = { code -> copyToClipboard("FinData Code", code, "Код скопійовано") },
+                                    onCopyPrompt = { prompt -> copyToClipboard("AI Audit Prompt", prompt, "Промпт скопійовано") },
+                                    onAuditSearchChange = viewModel::updateAuditSearchQuery,
+                                    onAuditTagSelect = viewModel::selectAuditTag,
+                                    onToggleRedFlag = viewModel::toggleRedFlagCheck,
+                                    onOpenLessonFromAudit = viewModel::openLessonFromLibrary
+                                )
+
+                                AppTab.AUDIT -> AiAuditContent(
+                                    searchQuery = uiState.auditSearchQuery,
+                                    selectedTag = uiState.selectedAuditTag,
+                                    availableTags = uiState.availableAuditTags,
+                                    filteredLessons = uiState.filteredAuditLessons,
+                                    checkedRedFlags = uiState.checkedRedFlags,
+                                    onSearchQueryChange = viewModel::updateAuditSearchQuery,
+                                    onSelectTag = viewModel::selectAuditTag,
+                                    onToggleRedFlag = viewModel::toggleRedFlagCheck,
+                                    onCopyPrompt = { prompt -> copyToClipboard("AI Audit Prompt", prompt, "Промпт скопійовано") },
+                                    onOpenLesson = viewModel::openLessonFromLibrary,
+                                    showHeaderBanner = true
+                                )
+
+                                AppTab.LIBRARY -> LibraryImportScreen(
+                                    lessons = uiState.lessons,
+                                    progressMap = uiState.progressMap,
+                                    showImportDialog = uiState.showImportDialog,
+                                    lastImportResult = uiState.lastImportResult,
+                                    onOpenLesson = viewModel::openLessonFromLibrary,
+                                    onOpenImportDialog = { viewModel.setShowImportDialog(true) },
+                                    onDismissImportDialog = { viewModel.setShowImportDialog(false) },
+                                    onImportJsonText = { rawJson ->
+                                        viewModel.importLessonsJson(rawJson) { res ->
+                                            val msg = buildString {
+                                                if (res.lessonsAdded > 0) append("Додано уроків: ${res.lessonsAdded}")
+                                                if (res.progressRestored > 0) {
+                                                    if (isNotEmpty()) append(" · ")
+                                                    append("Відновлено прогрес: ${res.progressRestored}")
+                                                }
+                                                if (isEmpty()) append("Імпорт завершено")
+                                            }
+                                            showMessage(msg)
+                                        }
+                                    },
+                                    onPickJsonFile = {
+                                        openJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                    },
+                                    onExportProgressFile = {
+                                        viewModel.exportBackupJson { json ->
+                                            pendingExportJson = json
+                                            createJsonBackupLauncher.launch("findata_gym_backup.json")
+                                        }
+                                    },
+                                    onCopyBackupToClipboard = {
+                                        viewModel.exportBackupJson { json ->
+                                            copyToClipboard("FinData Backup", json, "JSON-бекап скопійовано в буфер")
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (uiState.showStreakDialog) {
+        StreakFreezeDialog(
+            streakState = uiState.streakState,
+            onDismiss = { viewModel.setShowStreakDialog(false) }
+        )
+    }
+}
+
+private enum class NavItemSpec(
+    val tab: AppTab,
+    val label: String,
+    val selectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    val unselectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    val testTag: String
+) {
+    TODAY(
+        tab = AppTab.TODAY,
+        label = "Сьогодні",
+        selectedIcon = Icons.Filled.Bolt,
+        unselectedIcon = Icons.Outlined.Bolt,
+        testTag = "nav_tab_today"
+    ),
+    AUDIT(
+        tab = AppTab.AUDIT,
+        label = "Аудит ШІ",
+        selectedIcon = Icons.Filled.VerifiedUser,
+        unselectedIcon = Icons.Outlined.VerifiedUser,
+        testTag = "nav_tab_audit"
+    ),
+    LIBRARY(
+        tab = AppTab.LIBRARY,
+        label = "База / Імпорт",
+        selectedIcon = Icons.Filled.LibraryBooks,
+        unselectedIcon = Icons.Outlined.LibraryBooks,
+        testTag = "nav_tab_library"
+    )
+}

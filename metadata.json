@@ -1,0 +1,6 @@
+{
+  "name": "FinData Gym",
+  "description": "Мікро-навчання з фінансів, SQL, Power Query та Power BI у темному анти-вигорання форматі з базою аудиту ШІ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
