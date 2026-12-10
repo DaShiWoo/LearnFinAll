@@ -12,11 +12,15 @@ import com.example.data.model.FsrsCardState
 import com.example.data.model.FsrsRating
 import com.example.data.model.LessonStatus
 import com.example.data.repository.FinDataRepository
+import com.example.ui.labs.EdrpouTypeMode
+import com.example.ui.labs.FoldingStatus
 import com.example.ui.labs.JOIN_XRAY_MISSIONS
 import com.example.ui.labs.JoinType
+import com.example.ui.labs.QUERY_FOLDING_MISSIONS
 import com.example.ui.labs.RightProtection
 import com.example.ui.labs.StatusFilter
 import com.example.ui.labs.evaluateJoinXray
+import com.example.ui.labs.evaluateQueryFolding
 import com.example.ui.labs.generateJoinXraySql
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -329,5 +333,73 @@ class ExampleRobolectricTest {
     assertEquals(150_000, m3Solved.sumOrders)
     assertEquals(listOf(103), m3Solved.droppedOrderIds)
     assertTrue(generateJoinXraySql(m3SolvedConfig).contains("ISNULL(o.status, '') <> 'CANCELLED'"))
+  }
+
+  @Test
+  fun `query folding simulator evaluates all 3 missions and dynamic M-code accurately`() {
+    // Mission 1: broken order pulls 8M rows in 18 хв 40 сек -> moving both foldable steps above non-foldable solves in 14 сек
+    val qf1 = QUERY_FOLDING_MISSIONS[0]
+    val qf1Initial = evaluateQueryFolding(qf1, qf1.initialSteps, EdrpouTypeMode.INT64)
+    assertFalse(qf1Initial.isSolved)
+    assertEquals(FoldingStatus.NONE, qf1Initial.foldingStatus)
+    assertEquals(8_000_000, qf1Initial.rowsPulled)
+    assertEquals("18 хв 40 сек", qf1Initial.refreshTimeLabel)
+    assertTrue(qf1Initial.evaluatedSteps.none { it.foldingAliveHere })
+
+    val qf1FixedSteps = listOf(
+      qf1.initialSteps[2], // Filter date
+      qf1.initialSteps[3], // Select 4 cols
+      qf1.initialSteps[0], // Merge Excel
+      qf1.initialSteps[1]  // Proper
+    )
+    val qf1Solved = evaluateQueryFolding(qf1, qf1FixedSteps, EdrpouTypeMode.INT64)
+    assertTrue(qf1Solved.isSolved)
+    assertEquals(FoldingStatus.FULL, qf1Solved.foldingStatus)
+    assertEquals(650_000, qf1Solved.rowsPulled)
+    assertEquals("14 сек", qf1Solved.refreshTimeLabel)
+    assertTrue(qf1Solved.evaluatedSteps[0].foldingAliveHere)
+    assertTrue(qf1Solved.evaluatedSteps[1].foldingAliveHere)
+    assertFalse(qf1Solved.evaluatedSteps[2].foldingAliveHere)
+    assertFalse(qf1Solved.evaluatedSteps[3].foldingAliveHere)
+    assertTrue(qf1Solved.generatedMCode.indexOf("Filtered2026") < qf1Solved.generatedMCode.indexOf("MergedManagers"))
+
+    // Mission 2: EDRPOU Int64 + Distinct after Merge -> broken; Text+PadStart + Distinct before Merge -> solved
+    val qf2 = QUERY_FOLDING_MISSIONS[1]
+    val qf2Initial = evaluateQueryFolding(qf2, qf2.initialSteps, qf2.initialEdrpouMode)
+    assertFalse(qf2Initial.isSolved)
+    assertEquals("131564", qf2Initial.edrpouPreviews[0].codeDisplay)
+    assertTrue(qf2Initial.edrpouPreviews[0].isError)
+    assertTrue(qf2Initial.edrpouPreviews[2].isDuplicate)
+
+    val qf2FixedSteps = listOf(
+      qf2.initialSteps[0], // Clean EDRPOU
+      qf2.initialSteps[2], // Table.Distinct
+      qf2.initialSteps[1]  // Merge SQL
+    )
+    val qf2Solved = evaluateQueryFolding(qf2, qf2FixedSteps, EdrpouTypeMode.TEXT_PAD_START)
+    assertTrue(qf2Solved.isSolved)
+    assertEquals("00131564", qf2Solved.edrpouPreviews[0].codeDisplay)
+    assertEquals("00412890", qf2Solved.edrpouPreviews[1].codeDisplay)
+    assertFalse(qf2Solved.edrpouPreviews[2].isDuplicate)
+    assertEquals("3/3 клієнтів знайдено · 0 дублів!", qf2Solved.edrpouSummary)
+    assertTrue(qf2Solved.generatedMCode.contains("Text.PadStart"))
+
+    // Mission 3: Incremental Refresh broken until RangeStart..RangeEnd and SelectCols fold above Add Index & Trim
+    val qf3 = QUERY_FOLDING_MISSIONS[2]
+    val qf3Initial = evaluateQueryFolding(qf3, qf3.initialSteps, EdrpouTypeMode.INT64)
+    assertFalse(qf3Initial.isSolved)
+    assertEquals(FoldingStatus.NONE, qf3Initial.incrementalStatus)
+    assertTrue(qf3Initial.incrementalBadgeText!!.contains("ЗЛАМАНО"))
+
+    val qf3FixedSteps = listOf(
+      qf3.initialSteps[2], // RangeStart..RangeEnd
+      qf3.initialSteps[3], // Select 3 cols
+      qf3.initialSteps[0], // Add Index
+      qf3.initialSteps[1]  // Text.Trim
+    )
+    val qf3Solved = evaluateQueryFolding(qf3, qf3FixedSteps, EdrpouTypeMode.INT64)
+    assertTrue(qf3Solved.isSolved)
+    assertEquals(FoldingStatus.FULL, qf3Solved.incrementalStatus)
+    assertTrue(qf3Solved.incrementalBadgeText!!.contains("АКТИВНО"))
   }
 }

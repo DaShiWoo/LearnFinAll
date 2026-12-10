@@ -69,6 +69,8 @@ import com.example.ui.components.StreakFreezeDialog
 import com.example.ui.labs.ArenaScreen
 import com.example.ui.labs.JoinXrayLabScreen
 import com.example.ui.labs.LAB_ID_JOIN_XRAY
+import com.example.ui.labs.LAB_ID_QUERY_FOLDING
+import com.example.ui.labs.QueryFoldingLabScreen
 import com.example.ui.screens.AiAuditContent
 import com.example.ui.screens.LibraryImportScreen
 import com.example.ui.screens.TodayScreen
@@ -391,8 +393,8 @@ fun FinDataApp(
                                 )
 
                                 AppTab.ARENA -> {
-                                    if (uiState.activeLabId == LAB_ID_JOIN_XRAY) {
-                                        JoinXrayLabScreen(
+                                    when (uiState.activeLabId) {
+                                        LAB_ID_JOIN_XRAY -> JoinXrayLabScreen(
                                             completedLabMissions = uiState.completedLabMissions,
                                             onMissionSolved = { missionId, xp ->
                                                 viewModel.awardLabXp(missionId, xp) { awarded ->
@@ -406,8 +408,23 @@ fun FinDataApp(
                                             },
                                             onBack = viewModel::closeLab
                                         )
-                                    } else {
-                                        ArenaScreen(
+
+                                        LAB_ID_QUERY_FOLDING -> QueryFoldingLabScreen(
+                                            completedLabMissions = uiState.completedLabMissions,
+                                            onMissionSolved = { missionId, xp ->
+                                                viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    if (awarded) {
+                                                        showMessage("Місію пройдено! +$xp XP нараховано")
+                                                    }
+                                                }
+                                            },
+                                            onCopyCode = { code ->
+                                                copyToClipboard("Power Query M", code, "M-код скопійовано")
+                                            },
+                                            onBack = viewModel::closeLab
+                                        )
+
+                                        else -> ArenaScreen(
                                             completedLabMissions = uiState.completedLabMissions,
                                             onOpenLab = viewModel::openLab
                                         )

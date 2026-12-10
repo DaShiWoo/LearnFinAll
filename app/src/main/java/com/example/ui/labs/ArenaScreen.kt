@@ -73,14 +73,6 @@ private data class UpcomingLabSpec(
 
 private val UPCOMING_LABS = listOf(
     UpcomingLabSpec(
-        id = "query_folding_pipe",
-        number = 2,
-        title = "Труба Query Folding",
-        subtitle = "Переставляй кроки Power Query й бач, який крок ламає SQL-згортання.",
-        tag = "Power Query",
-        icon = Icons.Filled.AccountTree
-    ),
-    UpcomingLabSpec(
         id = "cfo_3_statements",
         number = 3,
         title = "Пульт CFO & 3 Звіти",
@@ -115,7 +107,14 @@ fun ArenaScreen(
     val joinXrayMissionIds = JOIN_XRAY_MISSIONS.map { it.id }
     val joinXraySolvedCount = joinXrayMissionIds.count { it in completedLabMissions }
     val joinXrayTotalCount = joinXrayMissionIds.size
-    val allJoinXraySolved = joinXraySolvedCount == joinXrayTotalCount
+
+    val queryFoldingMissionIds = QUERY_FOLDING_MISSIONS.map { it.id }
+    val queryFoldingSolvedCount = queryFoldingMissionIds.count { it in completedLabMissions }
+    val queryFoldingTotalCount = queryFoldingMissionIds.size
+
+    val totalSolvedCount = joinXraySolvedCount + queryFoldingSolvedCount
+    val totalPlayableMissions = joinXrayTotalCount + queryFoldingTotalCount
+    val allPlayableSolved = totalSolvedCount == totalPlayableMissions
 
     Column(
         modifier = modifier
@@ -187,16 +186,16 @@ fun ArenaScreen(
 
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = if (allJoinXraySolved) EmeraldContainer else Slate850,
+                        color = if (allPlayableSolved) EmeraldContainer else Slate850,
                         border = BorderStroke(
                             1.dp,
-                            if (allJoinXraySolved) Emerald500.copy(alpha = 0.65f) else Slate700
+                            if (allPlayableSolved) Emerald500.copy(alpha = 0.65f) else Slate700
                         )
                     ) {
                         Text(
-                            text = "$joinXraySolvedCount/$joinXrayTotalCount місій",
+                            text = "$totalSolvedCount/$totalPlayableMissions місій",
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (allJoinXraySolved) Emerald400 else Sky300,
+                            color = if (allPlayableSolved) Emerald400 else Sky300,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
@@ -212,10 +211,43 @@ fun ArenaScreen(
         }
 
         // Lab #1 — PLAYABLE NOW
-        PlayableJoinXrayLabCard(
+        PlayableLabCard(
+            labTag = "ЛАБ #1 · ГРАТИ ЗАРАЗ",
+            techTag = "T-SQL",
+            title = "JOIN-Рентген",
+            subtitle = "Побач очима, як JOIN множить рядки та губить NULL",
+            icon = Icons.Filled.TableChart,
+            previewChips = listOf(
+                Triple("#101 PAID", Sky400, SkyContainer),
+                Triple("#102 NULL", Emerald400, EmeraldContainer),
+                Triple("#103 CANCEL", Amber400, AmberContainer)
+            ),
             solvedCount = joinXraySolvedCount,
             totalCount = joinXrayTotalCount,
+            ctaLabel = "Запустити JOIN-Рентген (+130 XP)",
+            cardTestTag = "arena_lab_join_xray",
+            badgeTestTag = "join_xray_progress_badge",
             onClick = { onOpenLab(LAB_ID_JOIN_XRAY) }
+        )
+
+        // Lab #2 — PLAYABLE NOW
+        PlayableLabCard(
+            labTag = "ЛАБ #2 · ГРАТИ ЗАРАЗ",
+            techTag = "Power Query",
+            title = "Труба Query Folding",
+            subtitle = "Рухай кроки Power Query, щоб зберегти зелений потік SQL і врятувати ЄДРПОУ",
+            icon = Icons.Filled.AccountTree,
+            previewChips = listOf(
+                Triple("Native Query: ON", Emerald400, EmeraldContainer),
+                Triple("ЄДРПОУ 00131564", Sky400, SkyContainer),
+                Triple("RangeStart", Amber400, AmberContainer)
+            ),
+            solvedCount = queryFoldingSolvedCount,
+            totalCount = queryFoldingTotalCount,
+            ctaLabel = "Запустити Трубу Query Folding (+135 XP)",
+            cardTestTag = "arena_lab_query_folding",
+            badgeTestTag = "query_folding_progress_badge",
+            onClick = { onOpenLab(LAB_ID_QUERY_FOLDING) }
         )
 
         // Roadmap Section Header
@@ -233,13 +265,13 @@ fun ArenaScreen(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "4 симулятори в розробці",
+                text = "${UPCOMING_LABS.size} симулятори в розробці",
                 style = MaterialTheme.typography.labelSmall,
                 color = TextMuted
             )
         }
 
-        // Labs 2-5 Locked Preview Cards
+        // Labs 3-5 Locked Preview Cards
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             UPCOMING_LABS.forEach { lab ->
                 LockedLabPreviewCard(lab = lab)
@@ -251,9 +283,18 @@ fun ArenaScreen(
 }
 
 @Composable
-private fun PlayableJoinXrayLabCard(
+private fun PlayableLabCard(
+    labTag: String,
+    techTag: String,
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    previewChips: List<Triple<String, Color, Color>>,
     solvedCount: Int,
     totalCount: Int,
+    ctaLabel: String,
+    cardTestTag: String,
+    badgeTestTag: String,
     onClick: () -> Unit
 ) {
     val allDone = solvedCount >= totalCount
@@ -269,7 +310,7 @@ private fun PlayableJoinXrayLabCard(
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
-            .testTag("arena_lab_join_xray")
+            .testTag(cardTestTag)
     ) {
         Column(
             modifier = Modifier
@@ -291,7 +332,7 @@ private fun PlayableJoinXrayLabCard(
                         color = EmeraldContainer
                     ) {
                         Text(
-                            text = "ЛАБ #1 · ГРАТИ ЗАРАЗ",
+                            text = labTag,
                             style = MaterialTheme.typography.labelSmall,
                             color = Emerald400,
                             fontWeight = FontWeight.Bold,
@@ -303,7 +344,7 @@ private fun PlayableJoinXrayLabCard(
                         color = SkyContainer
                     ) {
                         Text(
-                            text = "T-SQL",
+                            text = techTag,
                             style = MaterialTheme.typography.labelSmall,
                             color = Sky300,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -315,7 +356,7 @@ private fun PlayableJoinXrayLabCard(
                     shape = RoundedCornerShape(999.dp),
                     color = if (allDone) EmeraldContainer else Slate850,
                     border = BorderStroke(1.dp, if (allDone) Emerald500 else Slate700),
-                    modifier = Modifier.testTag("join_xray_progress_badge")
+                    modifier = Modifier.testTag(badgeTestTag)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -350,7 +391,7 @@ private fun PlayableJoinXrayLabCard(
                     border = BorderStroke(1.dp, Sky400.copy(alpha = 0.45f))
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.TableChart,
+                        imageVector = icon,
                         contentDescription = null,
                         tint = Sky400,
                         modifier = Modifier
@@ -363,27 +404,27 @@ private fun PlayableJoinXrayLabCard(
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
-                        text = "JOIN-Рентген",
+                        text = title,
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Побач очима, як JOIN множить рядки та губить NULL",
+                        text = subtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
                 }
             }
 
-            // Mini visual data preview strip
+            // Mini visual preview strip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                MiniPreviewChip("#101 PAID", Sky400, SkyContainer)
-                MiniPreviewChip("#102 NULL", Emerald400, EmeraldContainer)
-                MiniPreviewChip("#103 CANCEL", Amber400, AmberContainer)
+                previewChips.forEach { (label, accent, container) ->
+                    MiniPreviewChip(label, accent, container)
+                }
             }
 
             // Progress bar
@@ -413,7 +454,7 @@ private fun PlayableJoinXrayLabCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (allDone) "Зіграти ще раз (усі 3 місії пройдено)" else "Запустити JOIN-Рентген (+130 XP)",
+                        text = if (allDone) "Зіграти ще раз (усі $totalCount місії пройдено)" else ctaLabel,
                         style = MaterialTheme.typography.titleSmall,
                         color = if (allDone) Emerald400 else OnSky,
                         fontWeight = FontWeight.Bold
