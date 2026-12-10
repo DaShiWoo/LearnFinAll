@@ -9,15 +9,17 @@ import androidx.room.RoomDatabase
     entities = [
         LessonEntity::class,
         LessonProgressEntity::class,
-        StreakStateEntity::class
+        StreakStateEntity::class,
+        CheckedRedFlagEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class FinDataDatabase : RoomDatabase() {
     abstract fun lessonDao(): LessonDao
     abstract fun progressDao(): ProgressDao
     abstract fun streakDao(): StreakDao
+    abstract fun checkedRedFlagDao(): CheckedRedFlagDao
 
     companion object {
         @Volatile

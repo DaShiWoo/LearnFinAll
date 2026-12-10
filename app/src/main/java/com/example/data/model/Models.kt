@@ -3,6 +3,57 @@ package com.example.data.model
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
+object ExerciseTypes {
+    const val SCENARIO_CHOICE = "scenario_choice"
+    const val BUG_HUNTER = "bug_hunter"
+    const val QUICK_AUDIT_TF = "quick_audit_tf"
+    const val BOSS_AUDIT = "boss_audit"
+}
+
+@JsonClass(generateAdapter = true)
+data class Eli5Block(
+    @Json(name = "analogy_title") val analogyTitle: String,
+    @Json(name = "story") val story: String,
+    @Json(name = "one_rule") val oneRule: String
+)
+
+@JsonClass(generateAdapter = true)
+data class BugHunterLine(
+    @Json(name = "line_no") val lineNo: Int,
+    @Json(name = "text") val text: String,
+    @Json(name = "is_bug") val isBug: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class BugHunterChallenge(
+    @Json(name = "instruction") val instruction: String,
+    @Json(name = "lines") val lines: List<BugHunterLine> = emptyList(),
+    @Json(name = "fix_explanation") val fixExplanation: String
+)
+
+@JsonClass(generateAdapter = true)
+data class BossAuditItem(
+    @Json(name = "id") val id: String,
+    @Json(name = "label") val label: String,
+    @Json(name = "is_sabotage") val isSabotage: Boolean = false,
+    @Json(name = "explanation") val explanation: String
+)
+
+@JsonClass(generateAdapter = true)
+data class BossAuditChallenge(
+    @Json(name = "report_title") val reportTitle: String,
+    @Json(name = "reported_figure") val reportedFigure: String,
+    @Json(name = "items") val items: List<BossAuditItem> = emptyList(),
+    @Json(name = "true_figure_summary") val trueFigureSummary: String
+)
+
+@JsonClass(generateAdapter = true)
+data class FreeRecallChallenge(
+    @Json(name = "question") val question: String,
+    @Json(name = "ideal_answer") val idealAnswer: String,
+    @Json(name = "key_points") val keyPoints: List<String> = emptyList()
+)
+
 @JsonClass(generateAdapter = true)
 data class AiAgentAudit(
     @Json(name = "mistake_title") val mistakeTitle: String,
@@ -21,8 +72,8 @@ data class ScenarioOption(
 
 @JsonClass(generateAdapter = true)
 data class ScenarioQuestion(
-    @Json(name = "prompt") val prompt: String,
-    @Json(name = "options") val options: List<ScenarioOption>
+    @Json(name = "prompt") val prompt: String = "",
+    @Json(name = "options") val options: List<ScenarioOption> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)
@@ -38,18 +89,40 @@ data class Lesson(
     @Json(name = "tags") val tags: List<String> = emptyList(),
     @Json(name = "tldr") val tldr: String,
     @Json(name = "plain_explanation") val plainExplanation: String,
-    @Json(name = "numeric_example") val numericExample: String,
+    @Json(name = "numeric_example") val numericExample: String = "",
     @Json(name = "code_snippet") val codeSnippet: String? = null,
     @Json(name = "code_language") val codeLanguage: String? = null,
     @Json(name = "ai_agent_audit") val aiAgentAudit: AiAgentAudit,
-    @Json(name = "scenario_question") val scenarioQuestion: ScenarioQuestion,
-    @Json(name = "is_custom") val isCustom: Boolean = false
+    @Json(name = "scenario_question") val scenarioQuestion: ScenarioQuestion = ScenarioQuestion(),
+    @Json(name = "is_custom") val isCustom: Boolean = false,
+    // v2.1 optional fields with safe defaults for full v1 JSON compatibility
+    @Json(name = "eli5") val eli5: Eli5Block? = null,
+    @Json(name = "ua_context_note") val uaContextNote: String? = null,
+    @Json(name = "xp_reward") val xpReward: Int = 25,
+    @Json(name = "exercise_type") val exerciseType: String = ExerciseTypes.SCENARIO_CHOICE,
+    @Json(name = "bug_hunter_challenge") val bugHunterChallenge: BugHunterChallenge? = null,
+    @Json(name = "boss_audit_challenge") val bossAuditChallenge: BossAuditChallenge? = null,
+    @Json(name = "free_recall") val freeRecall: FreeRecallChallenge? = null
 )
 
 enum class LessonStatus {
     NEW,
     REVIEW,
     MASTERED
+}
+
+enum class FsrsRating(val grade: Int) {
+    AGAIN(1),
+    HARD(2),
+    GOOD(3),
+    EASY(4)
+}
+
+enum class FsrsCardState {
+    NEW,
+    LEARNING,
+    REVIEW,
+    RELEARNING
 }
 
 @JsonClass(generateAdapter = true)
@@ -60,7 +133,14 @@ data class LessonProgress(
     @Json(name = "interval_days") val intervalDays: Int = 0,
     @Json(name = "last_reviewed_at") val lastReviewedAt: Long? = null,
     @Json(name = "next_review_at") val nextReviewAt: Long? = null,
-    @Json(name = "last_answer_correct") val lastAnswerCorrect: Boolean? = null
+    @Json(name = "last_answer_correct") val lastAnswerCorrect: Boolean? = null,
+    // FSRS-6 DSR fields
+    @Json(name = "stability") val stability: Double = 0.0,
+    @Json(name = "difficulty") val difficulty: Double = 0.0,
+    @Json(name = "reps") val reps: Int = 0,
+    @Json(name = "lapses") val lapses: Int = 0,
+    @Json(name = "fsrs_state") val fsrsState: FsrsCardState = FsrsCardState.NEW,
+    @Json(name = "is_leech") val isLeech: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)
@@ -73,16 +153,22 @@ data class StreakState(
     @Json(name = "completed_today_count") val completedTodayCount: Int = 0,
     @Json(name = "daily_goal") val dailyGoal: Int = 2,
     @Json(name = "today_epoch_day") val todayEpochDay: Long = 0L,
-    @Json(name = "freeze_used_recently") val freezeUsedRecently: Boolean = false
+    @Json(name = "freeze_used_recently") val freezeUsedRecently: Boolean = false,
+    // v2.1 RPG stats & queue settings
+    @Json(name = "total_xp") val totalXp: Int = 0,
+    @Json(name = "daily_new_card_limit") val dailyNewCardLimit: Int = 3,
+    @Json(name = "new_cards_completed_today") val newCardsCompletedToday: Int = 0,
+    @Json(name = "backlog_mode_enabled") val backlogModeEnabled: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)
 data class FinDataBackup(
-    @Json(name = "schema_version") val schemaVersion: Int = 1,
-    @Json(name = "exported_at") val exportedAt: Long,
-    @Json(name = "streak_state") val streakState: StreakState,
-    @Json(name = "user_progress") val userProgress: List<LessonProgress>,
-    @Json(name = "custom_lessons") val customLessons: List<Lesson>
+    @Json(name = "schema_version") val schemaVersion: Int = 2,
+    @Json(name = "exported_at") val exportedAt: Long = 0L,
+    @Json(name = "streak_state") val streakState: StreakState = StreakState(),
+    @Json(name = "user_progress") val userProgress: List<LessonProgress> = emptyList(),
+    @Json(name = "custom_lessons") val customLessons: List<Lesson> = emptyList(),
+    @Json(name = "checked_red_flags") val checkedRedFlags: List<String> = emptyList()
 )
 
 enum class EnergyMode {

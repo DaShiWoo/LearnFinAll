@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.local.FinDataDatabase
 import com.example.data.model.AppTab
 import com.example.data.model.EnergyMode
+import com.example.data.model.FsrsRating
 import com.example.data.model.ImportResult
 import com.example.data.model.Lesson
 import com.example.data.model.LessonProgress
@@ -31,6 +32,12 @@ data class FinDataUiState(
     val activeLessonIsPinned: Boolean = false,
     val activeLessonIsDueReview: Boolean = false,
     val dueReviewsCount: Int = 0,
+    val totalDueReviewsCount: Int = 0,
+    val remainingNewCardsToday: Int = 3,
+    val isNewCardCapReached: Boolean = false,
+    val showBacklogRecoveryOption: Boolean = false,
+    val backlogModeEnabled: Boolean = false,
+    val fsrsIntervalPreviews: Map<FsrsRating, Int> = emptyMap(),
     val cardStep: Int = 1,
     val selectedOptionId: String? = null,
     val auditSearchQuery: String = "",
@@ -47,14 +54,22 @@ private data class LocalInteractionState(
     val selectedTab: AppTab = AppTab.TODAY,
     val energyMode: EnergyMode = EnergyMode.STANDARD,
     val pinnedLessonId: String? = null,
+    val lastCompletedModule: String? = null,
     val cardStep: Int = 1,
     val selectedOptionId: String? = null,
     val auditSearchQuery: String = "",
     val selectedAuditTag: String? = null,
-    val checkedRedFlags: Set<String> = emptySet(),
     val showStreakDialog: Boolean = false,
     val showImportDialog: Boolean = false,
     val lastImportResult: ImportResult? = null
+)
+
+private data class PersistedSnapshot(
+    val isReady: Boolean,
+    val lessons: List<Lesson>,
+    val progressMap: Map<String, LessonProgress>,
+    val streakState: StreakState,
+    val checkedRedFlags: Set<String>
 )
 
 class FinDataViewModel(application: Application) : AndroidViewModel(application) {
@@ -70,44 +85,90 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    val uiState: StateFlow<FinDataUiState> = combine(
+    private val persistedSnapshot = combine(
         initialized,
         repository.lessonsFlow,
         repository.progressMapFlow,
         repository.streakStateFlow,
+        repository.checkedRedFlagsFlow
+    ) { isReady, lessons, progressMap, streakState, checkedFlags ->
+        PersistedSnapshot(
+            isReady = isReady,
+            lessons = lessons,
+            progressMap = progressMap,
+            streakState = streakState,
+            checkedRedFlags = checkedFlags
+        )
+    }
+
+    val uiState: StateFlow<FinDataUiState> = combine(
+        persistedSnapshot,
         interactionState
-    ) { isReady, lessons, progressMap, streakState, local ->
+    ) { persisted, local ->
         val now = System.currentTimeMillis()
+        val lessons = persisted.lessons
+        val progressMap = persisted.progressMap
+        val streakState = persisted.streakState
+
+        val allDueReviews = lessons.filter { lesson ->
+            val p = progressMap[lesson.id]
+            p?.nextReviewAt != null && p.nextReviewAt <= now
+        }
+        val totalDueReviewsCount = allDueReviews.size
 
         val eligibleForMode = when (local.energyMode) {
             EnergyMode.FATIGUE -> lessons.filter { it.fatigueFriendly && it.cognitiveLoad <= 2 }
             EnergyMode.STANDARD, EnergyMode.AUDIT -> lessons
         }
 
-        val dueReviews = eligibleForMode
-            .filter { lesson ->
-                val p = progressMap[lesson.id]
-                p?.nextReviewAt != null && p.nextReviewAt <= now
-            }
-            .sortedBy { progressMap[it.id]?.nextReviewAt ?: Long.MAX_VALUE }
+        val modeDueReviews = eligibleForMode.filter { lesson ->
+            val p = progressMap[lesson.id]
+            p?.nextReviewAt != null && p.nextReviewAt <= now
+        }
+
+        // Interleave due FSRS reviews across different modules to avoid back-to-back same-module cards.
+        val interleavedDueReviews = interleaveReviewsByModule(
+            dueLessons = modeDueReviews,
+            progressMap = progressMap,
+            lastCompletedModule = local.lastCompletedModule
+        )
 
         val pinnedLesson = local.pinnedLessonId?.let { id -> lessons.firstOrNull { it.id == id } }
 
-        val nextUncompleted = eligibleForMode
-            .filter { lesson ->
-                val p = progressMap[lesson.id]
-                val isUncompleted = p == null || p.status == LessonStatus.NEW
-                val prereqsMet = lesson.prerequisites.all { preId ->
-                    val preStatus = progressMap[preId]?.status
-                    preStatus == LessonStatus.MASTERED || preStatus == LessonStatus.REVIEW
-                }
-                isUncompleted && prereqsMet
-            }
-            .sortedWith(compareBy<Lesson> { it.wave }.thenBy { it.orderIndex })
-            .firstOrNull()
+        val remainingNewCardsToday = (streakState.dailyNewCardLimit - streakState.newCardsCompletedToday)
+            .coerceAtLeast(0)
+        val isNewCardCapReached = remainingNewCardsToday == 0
+        val showBacklogRecoveryOption = totalDueReviewsCount > BACKLOG_THRESHOLD || streakState.backlogModeEnabled
+        val allowNewCards = !streakState.backlogModeEnabled && !isNewCardCapReached
 
-        val activeLesson = pinnedLesson ?: dueReviews.firstOrNull() ?: nextUncompleted
-        val isDue = activeLesson != null && dueReviews.any { it.id == activeLesson.id }
+        val nextUncompleted = if (allowNewCards) {
+            eligibleForMode
+                .filter { lesson ->
+                    val p = progressMap[lesson.id]
+                    val isUncompleted = p == null || p.status == LessonStatus.NEW
+                    val prereqsMet = lesson.prerequisites.all { preId ->
+                        val preStatus = progressMap[preId]?.status
+                        preStatus == LessonStatus.MASTERED || preStatus == LessonStatus.REVIEW
+                    }
+                    isUncompleted && prereqsMet
+                }
+                .sortedWith(compareBy<Lesson> { it.wave }.thenBy { it.orderIndex })
+                .firstOrNull()
+        } else {
+            null
+        }
+
+        val activeLesson = pinnedLesson ?: interleavedDueReviews.firstOrNull() ?: nextUncompleted
+        val isDue = activeLesson != null && modeDueReviews.any { it.id == activeLesson.id }
+        val fsrsPreviews = if (activeLesson != null) {
+            repository.previewFsrsIntervals(
+                current = progressMap[activeLesson.id],
+                wave = activeLesson.wave,
+                nowMillis = now
+            )
+        } else {
+            emptyMap()
+        }
 
         val preferredTagOrder = listOf(
             "SQL", "JOIN", "DAX", "Power Query", "P&L", "Cash Flow", "Маржа", "Power BI", "Модель даних"
@@ -135,7 +196,7 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
         }
 
         FinDataUiState(
-            isLoading = !isReady,
+            isLoading = !persisted.isReady,
             selectedTab = local.selectedTab,
             energyMode = local.energyMode,
             lessons = lessons,
@@ -144,12 +205,18 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
             activeLesson = activeLesson,
             activeLessonIsPinned = pinnedLesson != null,
             activeLessonIsDueReview = isDue,
-            dueReviewsCount = dueReviews.size,
+            dueReviewsCount = interleavedDueReviews.size,
+            totalDueReviewsCount = totalDueReviewsCount,
+            remainingNewCardsToday = remainingNewCardsToday,
+            isNewCardCapReached = isNewCardCapReached,
+            showBacklogRecoveryOption = showBacklogRecoveryOption,
+            backlogModeEnabled = streakState.backlogModeEnabled,
+            fsrsIntervalPreviews = fsrsPreviews,
             cardStep = local.cardStep,
             selectedOptionId = local.selectedOptionId,
             auditSearchQuery = local.auditSearchQuery,
             selectedAuditTag = local.selectedAuditTag,
-            checkedRedFlags = local.checkedRedFlags,
+            checkedRedFlags = persisted.checkedRedFlags,
             availableAuditTags = orderedTags,
             filteredAuditLessons = filteredAudit,
             showStreakDialog = local.showStreakDialog,
@@ -175,11 +242,11 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectEnergyMode(mode: EnergyMode) {
         interactionState.update { state ->
+            // Preserve pinnedLessonId when switching between FATIGUE, STANDARD, and AUDIT modes.
+            val maxSteps = if (mode == EnergyMode.FATIGUE) 2 else 3
             state.copy(
                 energyMode = mode,
-                pinnedLessonId = if (mode == EnergyMode.AUDIT) state.pinnedLessonId else null,
-                cardStep = 1,
-                selectedOptionId = null
+                cardStep = state.cardStep.coerceIn(1, maxSteps)
             )
         }
     }
@@ -216,24 +283,43 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun completeCurrentLesson(remembered: Boolean) {
+        rateCurrentLesson(if (remembered) FsrsRating.GOOD else FsrsRating.AGAIN)
+    }
+
+    fun rateCurrentLesson(rating: FsrsRating, answerCorrectOverride: Boolean? = null) {
         val current = uiState.value
         val lesson = current.activeLesson ?: return
         val selectedOption = lesson.scenarioQuestion.options.firstOrNull { it.id == current.selectedOptionId }
-        val wasCorrect = selectedOption?.isCorrect == true
+        val wasCorrect = answerCorrectOverride ?: (selectedOption?.isCorrect ?: (rating != FsrsRating.AGAIN))
 
         viewModelScope.launch {
-            repository.recordLessonOutcome(
+            repository.recordFsrsReview(
                 lessonId = lesson.id,
-                remembered = remembered,
+                wave = lesson.wave,
+                xpReward = lesson.xpReward,
+                rating = rating,
                 answerCorrect = wasCorrect
             )
             interactionState.update {
                 it.copy(
                     pinnedLessonId = null,
+                    lastCompletedModule = lesson.module,
                     cardStep = 1,
                     selectedOptionId = null
                 )
             }
+        }
+    }
+
+    fun setDailyNewCardLimit(limit: Int) {
+        viewModelScope.launch {
+            repository.updateDailyNewCardLimit(limit)
+        }
+    }
+
+    fun setBacklogModeEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setBacklogModeEnabled(enabled)
         }
     }
 
@@ -269,13 +355,8 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleRedFlagCheck(flagKey: String) {
-        interactionState.update { state ->
-            val updated = if (flagKey in state.checkedRedFlags) {
-                state.checkedRedFlags - flagKey
-            } else {
-                state.checkedRedFlags + flagKey
-            }
-            state.copy(checkedRedFlags = updated)
+        viewModelScope.launch {
+            repository.toggleRedFlag(flagKey)
         }
     }
 
@@ -308,5 +389,56 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
             val json = repository.exportBackupJson()
             onReady(json)
         }
+    }
+
+    private fun interleaveReviewsByModule(
+        dueLessons: List<Lesson>,
+        progressMap: Map<String, LessonProgress>,
+        lastCompletedModule: String?
+    ): List<Lesson> {
+        if (dueLessons.size <= 1) return dueLessons
+
+        val buckets = dueLessons
+            .groupBy { it.module }
+            .mapValues { (_, moduleLessons) ->
+                ArrayDeque(
+                    moduleLessons.sortedWith(
+                        compareBy<Lesson> { progressMap[it.id]?.nextReviewAt ?: Long.MAX_VALUE }
+                            .thenBy { it.wave }
+                            .thenBy { it.orderIndex }
+                    )
+                )
+            }
+
+        val moduleOrder = buckets.entries
+            .sortedBy { (_, queue) ->
+                progressMap[queue.first().id]?.nextReviewAt ?: Long.MAX_VALUE
+            }
+            .map { it.key }
+            .toMutableList()
+
+        // Avoid serving the exact same module back-to-back when another module has due reviews.
+        if (lastCompletedModule != null && moduleOrder.size > 1 && moduleOrder.first() == lastCompletedModule) {
+            moduleOrder.removeAt(0)
+            moduleOrder.add(lastCompletedModule)
+        }
+
+        val result = mutableListOf<Lesson>()
+        var remaining = true
+        while (remaining) {
+            remaining = false
+            for (moduleName in moduleOrder) {
+                val queue = buckets[moduleName]
+                if (queue != null && queue.isNotEmpty()) {
+                    result.add(queue.removeFirst())
+                    if (queue.isNotEmpty()) remaining = true
+                }
+            }
+        }
+        return result
+    }
+
+    companion object {
+        const val BACKLOG_THRESHOLD = 25
     }
 }

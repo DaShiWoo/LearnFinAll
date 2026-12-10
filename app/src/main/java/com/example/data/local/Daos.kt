@@ -14,6 +14,9 @@ interface LessonDao {
     @Query("SELECT * FROM lessons ORDER BY wave ASC, orderIndex ASC, id ASC")
     suspend fun getAllLessonsOnce(): List<LessonEntity>
 
+    @Query("SELECT * FROM lessons WHERE id = :lessonId LIMIT 1")
+    suspend fun getLessonById(lessonId: String): LessonEntity?
+
     @Query("SELECT COUNT(*) FROM lessons")
     suspend fun countLessons(): Int
 
@@ -52,4 +55,25 @@ interface StreakDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertStreakState(state: StreakStateEntity)
+}
+
+@Dao
+interface CheckedRedFlagDao {
+    @Query("SELECT flagKey FROM checked_red_flags")
+    fun observeAllFlagKeys(): Flow<List<String>>
+
+    @Query("SELECT flagKey FROM checked_red_flags")
+    suspend fun getAllFlagKeysOnce(): List<String>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM checked_red_flags WHERE flagKey = :flagKey)")
+    suspend fun exists(flagKey: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFlag(entity: CheckedRedFlagEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllFlags(entities: List<CheckedRedFlagEntity>)
+
+    @Query("DELETE FROM checked_red_flags WHERE flagKey = :flagKey")
+    suspend fun deleteFlag(flagKey: String)
 }

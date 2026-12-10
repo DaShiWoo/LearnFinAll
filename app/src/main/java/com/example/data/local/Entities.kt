@@ -2,6 +2,7 @@ package com.example.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.example.data.model.FsrsCardState
 
 @Entity(tableName = "lessons")
 data class LessonEntity(
@@ -24,7 +25,14 @@ data class LessonProgressEntity(
     val intervalDays: Int,
     val lastReviewedAt: Long?,
     val nextReviewAt: Long?,
-    val lastAnswerCorrect: Boolean?
+    val lastAnswerCorrect: Boolean?,
+    // FSRS-6 fields
+    val stability: Double = 0.0,
+    val difficulty: Double = 0.0,
+    val reps: Int = 0,
+    val lapses: Int = 0,
+    val fsrsState: String = FsrsCardState.NEW.name,
+    val isLeech: Boolean = false
 )
 
 @Entity(tableName = "streak_state")
@@ -38,5 +46,15 @@ data class StreakStateEntity(
     val completedTodayCount: Int,
     val dailyGoal: Int,
     val todayEpochDay: Long,
-    val freezeUsedRecently: Boolean
+    val freezeUsedRecently: Boolean,
+    // RPG stats & queue settings
+    val totalXp: Int = 0,
+    val dailyNewCardLimit: Int = 3,
+    val newCardsCompletedToday: Int = 0,
+    val backlogModeEnabled: Boolean = false
+)
+
+@Entity(tableName = "checked_red_flags")
+data class CheckedRedFlagEntity(
+    @PrimaryKey val flagKey: String
 )
