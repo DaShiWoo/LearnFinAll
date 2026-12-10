@@ -449,4 +449,30 @@ class FsrsAndJsonV2Test {
             }
         }
     }
+
+    @Test
+    fun `web preview index html and readme exist and contain all core modules and assets`() {
+        val rootDir = if (java.io.File("index.html").exists()) java.io.File(".") else java.io.File("..")
+        val indexFile = java.io.File(rootDir, "index.html")
+        val readmeFile = java.io.File(rootDir, "README.md")
+        assertTrue("index.html must exist in repository root", indexFile.exists())
+        assertTrue("README.md must exist in repository root", readmeFile.exists())
+
+        val html = indexFile.readText()
+        assertTrue(html.contains("./app/src/main/assets/ua_lessons_v2.json"))
+        SeedLessons.wave1Lessons.forEach { lesson ->
+            assertTrue("index.html must embed seed lesson ${lesson.id}", html.contains(lesson.id))
+        }
+        assertTrue(html.contains("renderJoinXrayArena"))
+        assertTrue(html.contains("renderQueryFoldingArena"))
+        assertTrue(html.contains("renderCfoArena"))
+        assertTrue(html.contains("renderDaxArena"))
+        assertTrue(html.contains("renderOneCDetectiveArena"))
+        assertTrue(html.contains("fsrsPreviewIntervals"))
+
+        val readme = readmeFile.readText()
+        assertTrue(readme.contains("FinData Gym"))
+        assertTrue(readme.contains("FSRS-6"))
+        assertTrue(readme.contains("index.html"))
+    }
 }

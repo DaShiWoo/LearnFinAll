@@ -1,0 +1,1829 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinData Gym — Інтерактивне Web-прев'ю (UA Edition)</title>
+  <style>
+    :root {
+      --bg-deep: #0B1120;
+      --bg-card: #131C31;
+      --bg-card-elevated: #1B2742;
+      --border-subtle: #283552;
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --emerald: #10B981;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --amber: #F59E0B;
+      --amber-dim: rgba(245, 158, 11, 0.14);
+      --coral: #F43F5E;
+      --coral-dim: rgba(244, 63, 94, 0.14);
+      --sky: #38BDF8;
+      --sky-dim: rgba(56, 189, 248, 0.14);
+      --violet: #A855F7;
+      --violet-dim: rgba(168, 85, 247, 0.14);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #16223B 0%, #090D16 100%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 12px 32px;
+      line-height: 1.5;
+    }
+
+    /* Top GitHub Preview Banner */
+    .preview-banner {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: rgba(19, 28, 49, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 16px;
+      margin-bottom: 16px;
+      backdrop-filter: blur(10px);
+    }
+
+    .preview-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-emerald { background: var(--emerald-dim); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-amber { background: var(--amber-dim); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-coral { background: var(--coral-dim); color: #FB7185; border: 1px solid rgba(244, 63, 94, 0.35); }
+    .badge-sky { background: var(--sky-dim); color: #38BDF8; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .badge-violet { background: var(--violet-dim); color: #C084FC; border: 1px solid rgba(168, 85, 247, 0.35); }
+
+    /* App Shell */
+    .app-layout {
+      width: 100%;
+      max-width: 1120px;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .app-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Sidebar Status Panel */
+    .sidebar-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .energy-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg-deep);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .energy-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      padding: 8px 6px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .energy-btn.active-deep {
+      background: var(--emerald-dim);
+      color: #34D399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .energy-btn.active-fatigue {
+      background: var(--amber-dim);
+      color: #FBBF24;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    /* Main Content Viewport */
+    .main-viewport {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 680px;
+    }
+
+    /* Top Navigation Bar (4 Android BottomNav tabs) */
+    .nav-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--bg-deep);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .nav-tab {
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: var(--text-secondary);
+      padding: 14px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .nav-tab:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .nav-tab.active {
+      color: #34D399;
+      border-bottom-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.07);
+    }
+
+    .tab-body {
+      padding: 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Cards & Blocks */
+    .card {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .card-elevated {
+      background: var(--bg-card-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .step-pills {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .step-pill {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      padding: 9px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+
+    .step-pill.active {
+      background: var(--emerald-dim);
+      color: #34D399;
+      border-color: var(--emerald);
+    }
+
+    .code-block {
+      background: #070B14;
+      border: 1px solid #1E293B;
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: #E2E8F0;
+      white-space: pre-wrap;
+      overflow-x: auto;
+      line-height: 1.55;
+    }
+
+    .btn {
+      background: var(--emerald);
+      color: #04130D;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+
+    .btn:hover { opacity: 0.92; }
+    .btn:active { transform: scale(0.98); }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 9px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-outline:hover {
+      border-color: var(--sky);
+      color: var(--sky);
+    }
+
+    /* Interactive Options & Bug Hunter Lines */
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      margin-top: 8px;
+      cursor: pointer;
+      font-size: 13.5px;
+      transition: all 0.15s;
+    }
+
+    .option-btn:hover { border-color: var(--sky); }
+    .option-btn.correct { background: var(--emerald-dim); border-color: var(--emerald); color: #6EE7B7; }
+    .option-btn.wrong { background: var(--coral-dim); border-color: var(--coral); color: #FDA4AF; }
+
+    .code-line-btn {
+      width: 100%;
+      text-align: left;
+      background: #070B14;
+      border: 1px solid #1E293B;
+      color: #E2E8F0;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      margin-top: 6px;
+      cursor: pointer;
+      display: flex;
+      gap: 10px;
+    }
+
+    .code-line-btn:hover { border-color: var(--amber); }
+    .code-line-btn.bug-found { background: var(--emerald-dim); border-color: var(--emerald); color: #6EE7B7; }
+    .code-line-btn.bug-missed { background: var(--coral-dim); border-color: var(--coral); color: #FDA4AF; }
+
+    /* FSRS Rating Bar */
+    .fsrs-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .fsrs-btn {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .fsrs-btn span { font-size: 11px; font-weight: 600; opacity: 0.85; }
+    .fsrs-again { background: var(--coral-dim); color: #FB7185; border-color: rgba(244, 63, 94, 0.4); }
+    .fsrs-hard { background: var(--amber-dim); color: #FBBF24; border-color: rgba(245, 158, 11, 0.4); }
+    .fsrs-good { background: var(--emerald-dim); color: #34D399; border-color: rgba(16, 185, 129, 0.4); }
+    .fsrs-easy { background: var(--sky-dim); color: #38BDF8; border-color: rgba(56, 189, 248, 0.4); }
+
+    /* Arena Tables & Controls */
+    .lab-selector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .lab-chip {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .lab-chip.active {
+      background: var(--violet-dim);
+      color: #D8B4FE;
+      border-color: var(--violet);
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 8px;
+    }
+
+    table.data-table th, table.data-table td {
+      border: 1px solid var(--border-subtle);
+      padding: 7px 10px;
+      text-align: left;
+    }
+
+    table.data-table th {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    .row-dup { background: rgba(244, 63, 94, 0.16); color: #FDA4AF; }
+    .row-ok { background: rgba(16, 185, 129, 0.1); }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-deep);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--emerald), #38BDF8);
+      transition: width 0.25s ease;
+    }
+
+    textarea.json-input {
+      width: 100%;
+      min-height: 160px;
+      background: #070B14;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      color: #E2E8F0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Banner -->
+  <div class="preview-banner">
+    <div class="preview-banner-left">
+      <span class="badge-pill badge-emerald">⚡ FinData Gym · Live Web Preview</span>
+      <span style="font-size: 13px; color: var(--text-secondary);">
+        Повноцінна інтерактивна демо-версія для GitHub Pages (FSRS-6 + 18 UA-уроків + 5 лабораторій Арени)
+      </span>
+    </div>
+    <div style="display: flex; gap: 8px; align-items: center;">
+      <span id="datasetStatusBadge" class="badge-pill badge-sky">Завантаження уроків...</span>
+    </div>
+  </div>
+
+  <div class="app-layout">
+    <!-- Left Sidebar: Streak, RPG Rank, Energy Switcher, Queue Summary -->
+    <aside class="sidebar-panel">
+      <div class="brand-title">
+        <span>🏋️‍♂️ FinData Gym</span>
+        <span id="rankBadge" class="badge-pill badge-violet">Стажер</span>
+      </div>
+      <p style="font-size: 12.5px; color: var(--text-secondary);">
+        Вечірній тренажер фінансової та дата-аналітики (ПДВ 20%, ТОВ+ФОП, MS SQL, 1С/BAS, Power Query, DAX).
+      </p>
+
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
+          <span id="rankTitleText" style="font-weight:700;">Стажер-аналітик</span>
+          <span id="xpCounterText" style="color:var(--emerald); font-weight:800;">0 XP</span>
+        </div>
+        <div class="progress-track">
+          <div id="xpProgressFill" class="progress-fill" style="width: 10%;"></div>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">🔥 Серія днів</div>
+          <div class="stat-value" id="streakVal">1 дн.</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">🛡️ Заморозка</div>
+          <div class="stat-value" id="graceVal">2 / 2</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">📚 Засвоєно</div>
+          <div class="stat-value" id="masteredVal">0 / 18</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">🏟️ Арена</div>
+          <div class="stat-value" id="arenaVal">0 / 5</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="stat-label" style="margin-bottom: 6px;">Режим вечірньої енергії</div>
+        <div class="energy-toggle">
+          <button id="btnEnergyDeep" class="energy-btn active-deep" onclick="setEnergyMode('DEEP')">
+            ⚡ Є ресурс (3–5 хв)
+          </button>
+          <button id="btnEnergyFatigue" class="energy-btn" onclick="setEnergyMode('FATIGUE')">
+            🛋️ Голова квадратна
+          </button>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 12px;">
+        <div class="stat-label">Поточний урок у фокусі</div>
+        <div id="sidebarLessonTitle" style="font-size: 13.5px; font-weight: 700; margin-top: 4px;">—</div>
+        <div id="sidebarLessonMeta" style="font-size: 11.5px; color: var(--text-secondary); margin-top: 4px;">—</div>
+      </div>
+    </aside>
+
+    <!-- Main Interactive Screen -->
+    <main class="main-viewport">
+      <nav class="nav-tabs">
+        <button class="nav-tab active" data-tab="today" onclick="switchTab('today')">⚡ Сьогодні</button>
+        <button class="nav-tab" data-tab="map" onclick="switchTab('map')">🗺️ Карта (18)</button>
+        <button class="nav-tab" data-tab="arena" onclick="switchTab('arena')">🔬 Арена (5 Лаб)</button>
+        <button class="nav-tab" data-tab="data" onclick="switchTab('data')">📦 Дані / JSON</button>
+      </nav>
+
+      <!-- TAB 1: TODAY -->
+      <section id="tab-today" class="tab-body"></section>
+
+      <!-- TAB 2: SKILL MAP -->
+      <section id="tab-map" class="tab-body" style="display: none;"></section>
+
+      <!-- TAB 3: ARENA LABS -->
+      <section id="tab-arena" class="tab-body" style="display: none;"></section>
+
+      <!-- TAB 4: DATA / JSON -->
+      <section id="tab-data" class="tab-body" style="display: none;"></section>
+    </main>
+  </div>
+
+  <script>
+    /********************************************************************
+     * 1. CORE SEED LESSONS + AUTOMATIC FETCH OF assets/ua_lessons_v2.json
+     ********************************************************************/
+    const CORE_SEED_LESSONS = [
+      {
+        id: "sql_003_left_join",
+        title: "Чому LEFT JOIN множить рядки і подвоює суми",
+        module: "MS SQL",
+        wave: 1,
+        order_index: 1,
+        fatigue_friendly: true,
+        cognitive_load: 2,
+        xp_reward: 30,
+        prerequisites: [],
+        exercise_type: "bug_hunter",
+        tldr: "Якщо у правій таблиці є хоча б 2 рядки на один ключ, LEFT JOIN розмножить лівий рядок і тихо завищить SUM у 2+ рази.",
+        plain_explanation: "LEFT JOIN не гарантує, що кількість рядків залишиться такою ж, як у лівій таблиці. Коли ти з'єднуєш таблицю замовлень із таблицею оплат, а клієнт платив двома частинами, рядок замовлення дублюється. Якщо після цього взяти SUM(сума_замовлення), сума замовлення порахується двічі.",
+        numeric_example: "У таблиці Orders є 1 замовлення #105 на 100 000 грн.\nУ таблиці Payments по ньому пройшли 2 часткові оплати: 60 000 грн і 40 000 грн.\nПісля прямого LEFT JOIN SUM(Orders.Amount) = 200 000 грн замість 100 000 грн!",
+        ua_context_note: "У типових вигрузках із 1С / BAS одна видаткова накладна майже завжди закривається 2–3 банківськими виписками або частковим заліком авансу.",
+        code_snippet: "WITH payments_agg AS (\n    SELECT order_id, SUM(paid_amount) AS total_paid\n    FROM dbo.Payments\n    GROUP BY order_id\n)\nSELECT o.order_id, o.order_amount, ISNULL(p.total_paid, 0) AS total_paid\nFROM dbo.Orders o\nLEFT JOIN payments_agg p ON o.order_id = p.order_id;",
+        eli5: {
+          analogy_title: "Чек і два платежі карткою",
+          story: "Друг купив піцу за 500 грн і скинув двома переказами: 300 і 200 грн. Якщо доклеїти до кожного переказу копію чека на 500 грн і скласти всі чеки — вийде 1 000 грн.",
+          one_rule: "Перед JOIN двох таблиць з цифрами завжди зводь праву таблицю до 1 рядка на ключ (GROUP BY у CTE)."
+        },
+        ai_agent_audit: {
+          mistake_title: "ШІ з'єднує дві таблиці фактів напряму без агрегації",
+          mistake_description: "LLM майже завжди пише прямий LEFT JOIN між Orders і Payments, не перевіряючи унікальність ключа справа.",
+          red_flags: [
+            "У запиті є SUM() з лівої таблиці разом із JOIN до іншої таблиці операцій",
+            "Немає попереднього CTE з GROUP BY по ключу з'єднання"
+          ],
+          verification_prompt: "Перевір цей SQL-запит на ризик fan-out (множення рядків) та перепиши через CTE з GROUP BY."
+        },
+        bug_hunter_challenge: {
+          instruction: "Тапни по рядку SQL-запиту, який тихо подвоює суму накладних у фінзвіті:",
+          lines: [
+            { line_no: 1, text: "SELECT o.client_id,", is_bug: false },
+            { line_no: 2, text: "       SUM(o.invoice_amount) AS revenue,", is_bug: false },
+            { line_no: 3, text: "       SUM(p.paid_amount) AS cash_in", is_bug: false },
+            { line_no: 4, text: "FROM dbo.Invoices o", is_bug: false },
+            { line_no: 5, text: "LEFT JOIN dbo.BankPayments p ON o.invoice_id = p.invoice_id", is_bug: true },
+            { line_no: 6, text: "GROUP BY o.client_id;", is_bug: false }
+          ],
+          fix_explanation: "Рядок 5 з'єднує таблицю накладних напряму з банківськими оплатами (1:N). Спершу агрегуй BankPayments по invoice_id у CTE!"
+        }
+      },
+      {
+        id: "fin_001_profit_vs_cash",
+        title: "Прибуток є, а грошей немає: P&L проти Cash Flow",
+        module: "Фінанси та управлінський облік",
+        wave: 1,
+        order_index: 2,
+        fatigue_friendly: true,
+        cognitive_load: 1,
+        xp_reward: 35,
+        prerequisites: [],
+        exercise_type: "boss_audit",
+        tldr: "P&L рахує факт відвантаження (метод нарахування), а Cash Flow — реальний рух грошей по рахунках. Ріст дебіторки та запасів «з'їдає» кеш навіть при високому прибутку.",
+        plain_explanation: "P&L фіксує дохід у день підписання акту чи відвантаження, навіть якщо клієнт заплатить через 60 днів. А витрати на товар, оренду чи податки часто треба оплатити вже сьогодні.",
+        numeric_example: "Відвантажили товар на 1 000 000 грн з відстрочкою 60 днів. Собівартість 650 000 грн і OPEX 150 000 грн сплатили одразу.\n• P&L: +200 000 грн прибутку.\n• Cash Flow: -800 000 грн на рахунку.",
+        ua_context_note: "В українському B2B відстрочка торгових мереж часто сягає 45–90 днів, а ПДВ за першою подією і митні платежі списуються живими грошима одразу.",
+        eli5: {
+          analogy_title: "Зошит боргів проти гаманця",
+          story: "P&L — це зошит, де записано «Заробив +200 грн». Cash Flow — купюри в гаманці.",
+          one_rule: "Прибуток показує, чи вигідний бізнес; Cash Flow показує, чи виживе він до кінця місяця."
+        },
+        ai_agent_audit: {
+          mistake_title: "ШІ прирівнює чистий прибуток до вільних грошей",
+          mistake_description: "ШІ часто ігнорує зміни в дебіторці, запасах, кредиторці та CAPEX.",
+          red_flags: [
+            "У прогнозі Cash Flow немає зміни дебіторки, запасів і кредиторки",
+            "CAPEX або погашення тіла кредиту помилково записані в P&L"
+          ]
+        },
+        boss_audit_challenge: {
+          report_title: "ШІ-звіт: «Вільний кеш за жовтень»",
+          reported_figure: "+1 450 000 грн на рахунку",
+          items: [
+            {
+              id: "ba_1",
+              label: "Виручка за актами відвантаження (відстрочка 60 днів) записана як +1 000 000 грн живих грошей",
+              is_sabotage: true,
+              explanation: "Саботаж! Відвантаження у кредит потрапляє в P&L та дебіторку, а не в Cash Flow."
+            },
+            {
+              id: "ba_2",
+              label: "Оплата постачальнику за товар (-650 000 грн) винесена у відтік операційного кешу",
+              is_sabotage: false,
+              explanation: "Коректно: реальний платіж із рахунку зменшує операційний Cash Flow."
+            },
+            {
+              id: "ba_3",
+              label: "Закупівля серверів CAPEX (-400 000 грн) прибрана зі звіту Cash Flow, бо «вони амортизуються 5 років»",
+              is_sabotage: true,
+              explanation: "Саботаж! У Cash Flow усі 400 000 грн пішли з рахунку в день оплати."
+            },
+            {
+              id: "ba_4",
+              label: "Виплата зарплати та податків (-150 000 грн) врахована як грошовий відтік",
+              is_sabotage: false,
+              explanation: "Коректно: гроші фактично списалися з рахунку."
+            }
+          ],
+          true_figure_summary: "Після прибирання 1 000k неоплаченої дебіторки та врахування 400k CAPEX реальний грошовий потік становить лише +50 000 грн замість +1 450 000 грн."
+        }
+      },
+      {
+        id: "pq_002_merge_duplicates",
+        title: "Пастка Merge у Power Query: роздування таблиці перед завантаженням",
+        module: "Power Query",
+        wave: 1,
+        order_index: 3,
+        fatigue_friendly: true,
+        cognitive_load: 2,
+        xp_reward: 25,
+        prerequisites: [],
+        exercise_type: "scenario_choice",
+        tldr: "Merge (Left Outer) у Power Query працює як SQL LEFT JOIN: дубль у довіднику непомітно множить рядки продажів у момент натискання Expand.",
+        plain_explanation: "Попередній перегляд Power Query показує лише перші 1 000 рядків. Якщо внизу Excel-довідника клієнта завели двічі, після Expand виручка тихо роздувається.",
+        numeric_example: "Fact_Sales: 25 000 000 грн. Через 120 дублів у Dim_Clients після Merge + Expand виручка перетворюється на 29 600 000 грн (+4,6 млн грн повітря).",
+        code_snippet: "CleanKey = Table.TransformColumns(Dim_Clients, {{\"ClientCode\", each Text.Trim(Text.Upper(Text.From(_))), type text}}),\nUniqueClients = Table.Distinct(CleanKey, {\"ClientCode\"})",
+        ai_agent_audit: {
+          mistake_title: "ШІ генерує Table.NestedJoin без Table.Distinct",
+          mistake_description: "ШІ одразу робить Expand без нормалізації ключа (Trim/Upper) та дедуплікації довідника.",
+          red_flags: ["Table.NestedJoin напряму підтягує Excel-довідник без Table.Distinct"]
+        },
+        scenario_question: {
+          prompt: "Після оновлення Power Query сума продажів у Power BI несподівано виросла на 11%, хоча нові продажі не додавались. Яка найчастіша причина?",
+          options: [
+            { id: "a", text: "У довіднику, який підтягується через Merge, з'явилися дублікати по ключу", is_correct: true, feedback: "Бінго! Це причина #1 у корпоративних звітах, коли довідники ведуться вручну в Excel." },
+            { id: "b", text: "Power Query автоматично змінив тип даних колонки на Currency", is_correct: false, feedback: "Зміна типу даних не додасть +11% до виручки." },
+            { id: "c", text: "Увімкнено фонове оновлення попереднього перегляду", is_correct: false, feedback: "Це налаштування редактора не впливає на підсумкові суми." }
+          ]
+        }
+      },
+      {
+        id: "pbi_004_star_schema",
+        title: "Схема 'Зірка' проти однієї величезної таблиці",
+        module: "Power BI",
+        wave: 1,
+        order_index: 4,
+        fatigue_friendly: false,
+        cognitive_load: 3,
+        xp_reward: 30,
+        prerequisites: [],
+        exercise_type: "scenario_choice",
+        tldr: "Одна плоска таблиця ламається, щойно з'являється друга таблиця фактів (План vs Факт). Схема «Зірка» розділяє Факти й Довідники (1 -> *).",
+        plain_explanation: "У схемі «Зірка» в центрі лежать вузькі таблиці фактів (Fact_Sales, Fact_Budget), а навколо — спільні довідники (Dim_Date, Dim_Brand), які фільтрують факти строго в один бік (1 -> *).",
+        numeric_example: "Плоска таблиця 5 млн рядків × 38 колонок = 460 МБ. Схема «Зірка» = 95 МБ і чиста міра Plan vs Fact.",
+        code_snippet: "Виконання плану % = DIVIDE(SUM(Fact_Sales[Amount]), SUM(Fact_Budget[BudgetAmount]))",
+        ai_agent_audit: {
+          mistake_title: "ШІ радить двонапрямні зв'язки (Both) або Many-to-Many між фактами",
+          mistake_description: "Двонапрямні зв'язки створюють неоднозначні шляхи фільтрації і спотворюють підсумки.",
+          red_flags: ["На зв'язках стоїть напрямок Both або таблиці фактів з'єднані напряму через *:*"]
+        },
+        scenario_question: {
+          prompt: "У тебе є Fact_Sales (по днях і SKU) та Fact_Budget (по місяцях і брендах). Як правильно побудувати зв'язки в Power BI?",
+          options: [
+            { id: "a", text: "З'єднати Fact_Sales і Fact_Budget напряму по полю Brand (Many-to-Many)", is_correct: false, feedback: "Прямий зв'язок Many-to-Many між фактами призводить до дублювання підсумків." },
+            { id: "b", text: "Зробити спільні довідники Dim_Date і Dim_Brand із однонапрямними зв'язками (1 -> *) до обох фактів", is_correct: true, feedback: "Ідеально! Обидві таблиці фактів фільтруються зверху вниз зі спільних довідників — класична «Зірка»." },
+            { id: "c", text: "Увімкнути двонапрямну фільтрацію (Both) на всіх таблицях", is_correct: false, feedback: "Двонапрямна фільтрація створює конфлікти фільтрів і гальмує звіт." }
+          ]
+        }
+      },
+      {
+        id: "fin_005_margin_vs_markup",
+        title: "Маржа і націнка: чому знижка 20% з'їдає половину прибутку",
+        module: "Управлінський облік",
+        wave: 1,
+        order_index: 5,
+        fatigue_friendly: true,
+        cognitive_load: 2,
+        xp_reward: 25,
+        prerequisites: [],
+        exercise_type: "scenario_choice",
+        tldr: "Знижка віднімається з ціни, але на 100% б'є по прибутку. При маржі 40% знижка 20% ріже прибуток рівно вдвічі — треба продати у 2 рази більше (+100%).",
+        plain_explanation: "Маржа = (Ціна − Собівартість) / Ціна. Націнка = (Ціна − Собівартість) / Собівартість. Необхідний ріст обсягу в штуках після знижки = Знижка / (Поточна маржа − Знижка).",
+        numeric_example: "Купуємо за 600 грн, продаємо за 1 000 грн (прибуток 400 грн, маржа 40%). Знижка 20% -> нова ціна 800 грн, прибуток падає до 200 грн (-50%). Щоб повернути 400 грн, треба продати 2 шт. (+100% обсягу).",
+        code_snippet: "Необхідний ріст обсягу (%) = Знижка / (Поточна маржа - Знижка)\n0.20 / (0.40 - 0.20) = 1.00 (+100% обсягу в штуках)",
+        ai_agent_audit: {
+          mistake_title: "ШІ плутає маржу та націнку у формулах",
+          mistake_description: "LLM часто ділить прибуток на собівартість, називаючи це маржею, або рахує знижку від виручки з ПДВ.",
+          red_flags: ["У формулі Margin % знаменником стоїть Cost замість Net Revenue"]
+        },
+        scenario_question: {
+          prompt: "Валова маржа категорії становить 30%. Відділ продажів хоче дати знижку 10% і обіцяє ріст обсягу на +25%. Чи заробить компанія більше валового прибутку?",
+          options: [
+            { id: "a", text: "Так, адже +25% обсягу перекриває -10% знижки", is_correct: false, feedback: "Знижка зменшує маржу з 30% до 20% (на третину). +25% обсягу замало." },
+            { id: "b", text: "Ні, щоб хоча б вийти в нуль по прибутку, обсяг має зрости на +50%", is_correct: true, feedback: "Точний розрахунок: 10% / (30% - 10%) = 0,50 (+50% обсягу). При +25% компанія втратить гроші." },
+            { id: "c", text: "Прибуток залишиться таким самим", is_correct: false, feedback: "Було 100 шт × 30 грн = 3 000 грн; стало 125 шт × 20 грн = 2 500 грн (-500 грн)." }
+          ]
+        }
+      }
+    ];
+
+    /********************************************************************
+     * 2. FSRS-6 SCHEDULER ENGINE (Ported from FsrsScheduler.kt)
+     ********************************************************************/
+    const FSRS_W = [
+      0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722,
+      0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729,
+      0.5425, 0.0912, 0.0658, 0.1542
+    ];
+
+    function fsrsClamp(v, min, max) {
+      if (!Number.isFinite(v)) return min;
+      return Math.min(max, Math.max(min, v));
+    }
+
+    function fsrsIntervalForStability(s, retention = 0.9) {
+      const safeS = Math.max(0.1, Number.isFinite(s) ? s : 0.1);
+      const decay = -FSRS_W[20];
+      const factor = Math.pow(0.9, 1.0 / decay) - 1.0;
+      const raw = (safeS / factor) * (Math.pow(retention, 1.0 / decay) - 1.0);
+      return Math.min(36500, Math.max(1, Math.round(raw)));
+    }
+
+    function fsrsPreviewIntervals(cardProgress) {
+      const s = cardProgress?.stability || 0;
+      if (s <= 0) {
+        return { AGAIN: 1, HARD: 1, GOOD: 3, EASY: 8 };
+      }
+      const again = 1;
+      const hard = Math.max(1, Math.round(s * 1.2));
+      const good = Math.max(hard, fsrsIntervalForStability(s * 2.4));
+      const easy = Math.max(good + 1, fsrsIntervalForStability(s * 3.8));
+      return { AGAIN: again, HARD: hard, GOOD: good, EASY: easy };
+    }
+
+    /********************************************************************
+     * 3. APPLICATION STATE & LOCALSTORAGE PERSISTENCE
+     ********************************************************************/
+    const STORAGE_KEY = "findata_gym_web_state_v2";
+    let allLessons = [...CORE_SEED_LESSONS];
+    let state = {
+      energyMode: "DEEP",
+      activeTab: "today",
+      currentLessonId: "sql_003_left_join",
+      currentStep: 1,
+      exerciseSolved: false,
+      streak: 1,
+      graceDays: 2,
+      maxGraceDays: 2,
+      totalXp: 0,
+      progress: {}, // lessonId -> { stability, difficulty, reps, lapses, mastered, isLeech, intervalDays }
+      completedLabs: [],
+      blitzHighScore: 0,
+      activeArenaLab: 0,
+      // Arena interactive states
+      joinConfig: { joinType: "LEFT", protection: "NONE", filter: "NOT_CANCELLED" },
+      qfSteps: [
+        { id: "merge", title: "1. Table.NestedJoin (Merge з локальним Excel)", folds: false },
+        { id: "proper", title: "2. Text.Proper (Форматування назв клієнтів)", folds: false },
+        { id: "filter", title: "3. Table.SelectRows (doc_date >= 2026-01-01)", folds: true },
+        { id: "cols", title: "4. Table.SelectColumns (doc_date, edrpou, net_uah)", folds: true }
+      ],
+      qfEdrpouFixed: false,
+      cfoBuckets: { pnl: "+1 000 000 грн", cash: "+1 200 000 грн", vat: "+240 000 грн" },
+      cfoDiscount: 20,
+      cfoVolumeLift: 25,
+      daxFormula: "NAIVE_IF",
+      daxSelectedRow: "TOTAL",
+      oneCConfig: { yearOffset: false, filterMarked: false, filterPosted: false }
+    };
+
+    function loadSavedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...state, ...parsed };
+        }
+      } catch (e) {
+        console.warn("Could not read saved state", e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      updateSidebar();
+    }
+
+    async function loadUkrainianLessonsJson() {
+      const badge = document.getElementById("datasetStatusBadge");
+      try {
+        const res = await fetch("./app/src/main/assets/ua_lessons_v2.json");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const uaLessons = await res.json();
+        const existingIds = new Set(allLessons.map(l => l.id));
+        for (const lesson of uaLessons) {
+          if (!existingIds.has(lesson.id)) {
+            allLessons.push(lesson);
+            existingIds.add(lesson.id);
+          }
+        }
+        allLessons.sort((a, b) => (a.wave - b.wave) || ((a.order_index || 0) - (b.order_index || 0)));
+        badge.className = "badge-pill badge-emerald";
+        badge.textContent = `✅ Завантажено ${allLessons.length} уроків (ua_lessons_v2.json)`;
+      } catch (err) {
+        badge.className = "badge-pill badge-amber";
+        badge.textContent = `⚡ Локальний режим (${allLessons.length} базових уроків)`;
+      }
+      updateSidebar();
+      renderActiveTab();
+    }
+
+    function getRankInfo(xp) {
+      if (xp >= 1500) return { title: "Архітектор фінансових систем", short: "Архітектор", next: 2000 };
+      if (xp >= 850) return { title: "Lead BI / Фінансовий детектив", short: "Lead BI", next: 1500 };
+      if (xp >= 400) return { title: "Сеньйор-аудитор даних", short: "Сеньйор", next: 850 };
+      if (xp >= 150) return { title: "Аналітик даних", short: "Аналітик", next: 400 };
+      return { title: "Стажер-аналітик", short: "Стажер", next: 150 };
+    }
+
+    function updateSidebar() {
+      const rank = getRankInfo(state.totalXp);
+      document.getElementById("rankBadge").textContent = rank.short;
+      document.getElementById("rankTitleText").textContent = rank.title;
+      document.getElementById("xpCounterText").textContent = `${state.totalXp} XP`;
+      const pct = Math.min(100, Math.max(6, Math.round((state.totalXp / rank.next) * 100)));
+      document.getElementById("xpProgressFill").style.width = pct + "%";
+
+      document.getElementById("streakVal").textContent = `${state.streak} дн.`;
+      document.getElementById("graceVal").textContent = `${state.graceDays} / ${state.maxGraceDays}`;
+
+      const masteredCount = Object.values(state.progress).filter(p => p.mastered).length;
+      document.getElementById("masteredVal").textContent = `${masteredCount} / ${allLessons.length}`;
+      document.getElementById("arenaVal").textContent = `${state.completedLabs.length} / 5`;
+
+      const mapTabBtn = document.querySelector('.nav-tab[data-tab="map"]');
+      if (mapTabBtn) mapTabBtn.textContent = `🗺️ Карта (${allLessons.length})`;
+
+      const lesson = getCurrentLesson();
+      if (lesson) {
+        document.getElementById("sidebarLessonTitle").textContent = lesson.title;
+        document.getElementById("sidebarLessonMeta").textContent =
+          `${lesson.module} · Хвиля ${lesson.wave || 1} · +${lesson.xp_reward || 30} XP`;
+      }
+    }
+
+    function getCurrentLesson() {
+      const pool = getFilteredLessons();
+      return pool.find(l => l.id === state.currentLessonId) || pool[0] || allLessons[0];
+    }
+
+    function getFilteredLessons() {
+      if (state.energyMode === "FATIGUE") {
+        return allLessons.filter(l => l.fatigue_friendly !== false && (l.cognitive_load || 1) <= 2);
+      }
+      return allLessons;
+    }
+
+    function setEnergyMode(mode) {
+      state.energyMode = mode;
+      document.getElementById("btnEnergyDeep").className =
+        "energy-btn " + (mode === "DEEP" ? "active-deep" : "");
+      document.getElementById("btnEnergyFatigue").className =
+        "energy-btn " + (mode === "FATIGUE" ? "active-fatigue" : "");
+      const pool = getFilteredLessons();
+      if (!pool.some(l => l.id === state.currentLessonId) && pool.length > 0) {
+        state.currentLessonId = pool[0].id;
+        state.currentStep = 1;
+        state.exerciseSolved = false;
+      }
+      saveState();
+      renderActiveTab();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll(".nav-tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tab);
+      });
+      ["today", "map", "arena", "data"].forEach(t => {
+        document.getElementById("tab-" + t).style.display = (t === tab) ? "flex" : "none";
+      });
+      renderActiveTab();
+    }
+
+    function renderActiveTab() {
+      if (state.activeTab === "today") renderTodayTab();
+      else if (state.activeTab === "map") renderMapTab();
+      else if (state.activeTab === "arena") renderArenaTab();
+      else if (state.activeTab === "data") renderDataTab();
+    }
+
+    /********************************************************************
+     * 4. TAB 1: TODAY (4-STEP MICRO-LESSON + FSRS-6 RATING)
+     ********************************************************************/
+    function renderTodayTab() {
+      const container = document.getElementById("tab-today");
+      const lesson = getCurrentLesson();
+      if (!lesson) {
+        container.innerHTML = `<div class="card">Немає доступних уроків.</div>`;
+        return;
+      }
+
+      const pool = getFilteredLessons();
+      const lessonSelectorHtml = pool.map(l => {
+        const p = state.progress[l.id];
+        const mark = p?.mastered ? "✅ " : (p?.reps ? "🔄 " : "");
+        const selected = l.id === lesson.id ? "selected" : "";
+        return `<option value="${l.id}" ${selected}>${mark}[Хвиля ${l.wave || 1}] ${l.title}</option>`;
+      }).join("");
+
+      const stepTitles = [
+        "1. Контекст і TL;DR",
+        "2. На пальцях + Код",
+        "3. Як бреше ШІ",
+        "4. Стрес-тест (FSRS)"
+      ];
+
+      const stepPillsHtml = stepTitles.map((title, idx) => {
+        const sNum = idx + 1;
+        const activeClass = state.currentStep === sNum ? "active" : "";
+        return `<button class="step-pill ${activeClass}" onclick="goToStep(${sNum})">${title}</button>`;
+      }).join("");
+
+      let stepBodyHtml = "";
+      if (state.currentStep === 1) {
+        stepBodyHtml = `
+          <div class="card-elevated">
+            <span class="badge-pill badge-emerald">⚡ TL;DR — Правило за 15 секунд</span>
+            <p style="font-size: 15px; font-weight: 700; margin-top: 10px;">${escapeHtml(lesson.tldr)}</p>
+          </div>
+          ${lesson.eli5 ? `
+          <div class="card">
+            <span class="badge-pill badge-amber">💡 Аналогія: ${escapeHtml(lesson.eli5.analogy_title)}</span>
+            <p style="font-size: 13.5px; margin-top: 8px; color: var(--text-primary);">${escapeHtml(lesson.eli5.story)}</p>
+            <p style="font-size: 13px; margin-top: 8px; color: #34D399; font-weight: 700;">👉 Головне правило: ${escapeHtml(lesson.eli5.one_rule)}</p>
+          </div>` : ""}
+          ${lesson.ua_context_note ? `
+          <div class="card" style="border-color: rgba(56, 189, 248, 0.35);">
+            <span class="badge-pill badge-sky">🇺🇦 Українська специфіка (1С / ПКУ / НП(С)БО)</span>
+            <p style="font-size: 13px; margin-top: 8px;">${escapeHtml(lesson.ua_context_note)}</p>
+          </div>` : ""}
+          <div style="display:flex; justify-content:flex-end;">
+            <button class="btn" onclick="goToStep(2)">Далі: фізика процесу та код →</button>
+          </div>
+        `;
+      } else if (state.currentStep === 2) {
+        const plain = typeof lesson.plain_explanation === "string"
+          ? lesson.plain_explanation
+          : (lesson.plain_explanation?.why_it_matters || "");
+        stepBodyHtml = `
+          <div class="card">
+            <span class="badge-pill badge-sky">🧠 Механіка без «води»</span>
+            <p style="font-size: 13.5px; margin-top: 10px;">${escapeHtml(plain)}</p>
+          </div>
+          ${lesson.numeric_example ? `
+          <div class="card-elevated">
+            <span class="badge-pill badge-emerald">🔢 Розрахунок у гривнях</span>
+            <pre style="font-family: var(--font-sans); font-size: 13px; white-space: pre-wrap; margin-top: 8px;">${escapeHtml(lesson.numeric_example)}</pre>
+          </div>` : ""}
+          ${lesson.code_snippet ? `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="badge-pill badge-violet">💻 Еталонний шаблон (${escapeHtml(lesson.code_language || "SQL / DAX / M")})</span>
+            </div>
+            <div class="code-block">${escapeHtml(lesson.code_snippet)}</div>
+          </div>` : ""}
+          <div style="display:flex; justify-content:space-between;">
+            <button class="btn-outline" onclick="goToStep(1)">← Назад</button>
+            <button class="btn" onclick="goToStep(3)">Далі: як бреше ШІ-агент →</button>
+          </div>
+        `;
+      } else if (state.currentStep === 3) {
+        const audit = lesson.ai_agent_audit || {};
+        const flags = (audit.red_flags || []).map(f => `<li style="margin-top:4px;">🚩 ${escapeHtml(f)}</li>`).join("");
+        stepBodyHtml = `
+          <div class="card-elevated" style="border-color: rgba(244, 63, 94, 0.4);">
+            <span class="badge-pill badge-coral">🤖 Типова галюцинація LLM / ШІ-агента</span>
+            <h4 style="font-size: 15px; margin-top: 10px; color: #FDA4AF;">${escapeHtml(audit.mistake_title || audit.common_llm_mistake || "Помилка генерації")}</h4>
+            <p style="font-size: 13.5px; margin-top: 6px;">${escapeHtml(audit.mistake_description || "")}</p>
+          </div>
+          <div class="card">
+            <span class="badge-pill badge-amber">🔍 Червоні прапорці у звіті (Red Flags)</span>
+            <ul style="list-style: none; font-size: 13px; margin-top: 8px;">${flags}</ul>
+          </div>
+          ${audit.verification_prompt ? `
+          <div class="card">
+            <span class="badge-pill badge-emerald">🛡️ Промпт-щеплення для перевірки ШІ</span>
+            <div class="code-block" style="margin-top: 8px;">${escapeHtml(audit.verification_prompt)}</div>
+          </div>` : ""}
+          <div style="display:flex; justify-content:space-between;">
+            <button class="btn-outline" onclick="goToStep(2)">← Назад</button>
+            <button class="btn" onclick="goToStep(4)">Далі: практичний стрес-тест →</button>
+          </div>
+        `;
+      } else {
+        stepBodyHtml = renderExerciseStep(lesson);
+      }
+
+      container.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+          <select onchange="selectLesson(this.value)" style="flex:1; background:var(--bg-deep); color:var(--text-primary); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:9px 12px; font-size:13px; font-weight:700;">
+            ${lessonSelectorHtml}
+          </select>
+          <span class="badge-pill badge-violet">Модуль: ${escapeHtml(lesson.module)}</span>
+        </div>
+        <div class="step-pills">${stepPillsHtml}</div>
+        ${stepBodyHtml}
+      `;
+    }
+
+    function renderExerciseStep(lesson) {
+      const intervals = fsrsPreviewIntervals(state.progress[lesson.id]);
+      let exerciseHtml = "";
+
+      if (lesson.bug_hunter_challenge && (lesson.exercise_type === "bug_hunter" || !lesson.scenario_question)) {
+        const bh = lesson.bug_hunter_challenge;
+        const linesHtml = bh.lines.map(line => `
+          <button class="code-line-btn" onclick="checkBugHunterLine(this, ${!!line.is_bug}, '${escapeJs(bh.fix_explanation)}')">
+            <span style="color:var(--text-muted); min-width:22px;">${line.line_no}</span>
+            <span>${escapeHtml(line.text)}</span>
+          </button>
+        `).join("");
+        exerciseHtml = `
+          <div class="card-elevated">
+            <span class="badge-pill badge-amber">🐞 ПОЛЮВАННЯ НА БАГ (BUG HUNTER)</span>
+            <p style="font-size: 13.5px; font-weight: 700; margin-top: 8px;">${escapeHtml(bh.instruction)}</p>
+            <div style="margin-top: 10px;">${linesHtml}</div>
+            <div id="exerciseFeedbackBox" style="margin-top: 12px; font-size: 13px;"></div>
+          </div>
+        `;
+      } else if (lesson.boss_audit_challenge && lesson.exercise_type === "boss_audit") {
+        const boss = lesson.boss_audit_challenge;
+        const itemsHtml = boss.items.map(item => `
+          <button class="option-btn" onclick="checkBossAuditItem(this, ${!!item.is_sabotage}, '${escapeJs(item.explanation)}', '${escapeJs(boss.true_figure_summary)}')">
+            <strong>[Перевірити рядок]</strong> ${escapeHtml(item.label)}
+          </button>
+        `).join("");
+        exerciseHtml = `
+          <div class="card-elevated">
+            <span class="badge-pill badge-coral">👑 BOSS-АУДИТ: ЗНАЙДИ ДИВЕРСІЇ ШІ</span>
+            <h4 style="margin-top:8px;">${escapeHtml(boss.report_title)} — Заявлено: <span style="color:#FBBF24;">${escapeHtml(boss.reported_figure)}</span></h4>
+            <p style="font-size:12.5px; color:var(--text-secondary); margin-top:4px;">Тапни на всі рядки звіту, де ШІ допустив фінансовий саботаж:</p>
+            <div style="margin-top: 8px;">${itemsHtml}</div>
+            <div id="exerciseFeedbackBox" style="margin-top: 12px; font-size: 13px;"></div>
+          </div>
+        `;
+      } else if (lesson.scenario_question) {
+        const sq = lesson.scenario_question;
+        const badgeText = lesson.exercise_type === "quick_audit_tf"
+          ? "⚡ ШВИДКИЙ АУДИТ: ПРАВДА ЧИ ПАСТКА?"
+          : "🎯 КЕЙС-СИМУЛЯЦІЯ РІШЕННЯ";
+        const optsHtml = sq.options.map(opt => `
+          <button class="option-btn" onclick="checkScenarioOption(this, ${!!opt.is_correct}, '${escapeJs(opt.feedback || "")}')">
+            ${escapeHtml(opt.text)}
+          </button>
+        `).join("");
+        exerciseHtml = `
+          <div class="card-elevated">
+            <span class="badge-pill badge-emerald">${badgeText}</span>
+            <p style="font-size: 14px; font-weight: 700; margin-top: 8px;">${escapeHtml(sq.prompt)}</p>
+            <div style="margin-top: 8px;">${optsHtml}</div>
+            <div id="exerciseFeedbackBox" style="margin-top: 12px; font-size: 13px;"></div>
+          </div>
+        `;
+      } else if (lesson.free_recall) {
+        const fr = lesson.free_recall;
+        exerciseHtml = `
+          <div class="card-elevated">
+            <span class="badge-pill badge-sky">🧠 АКТИВНЕ ПРИГАДУВАННЯ (FREE RECALL)</span>
+            <p style="font-size: 14px; font-weight: 700; margin-top: 8px;">${escapeHtml(fr.question || fr.prompt || "")}</p>
+            <button class="btn-outline" style="margin-top:10px;" onclick="document.getElementById('exerciseFeedbackBox').innerHTML = '<div class=\\'card\\' style=\\'border-color:var(--emerald);\\'><strong>Еталонна відповідь:</strong> ' + '${escapeJs(fr.ideal_answer || "")}' + '</div>'">
+              Показати еталонну відповідь
+            </button>
+            <div id="exerciseFeedbackBox" style="margin-top: 12px; font-size: 13px;"></div>
+          </div>
+        `;
+      }
+
+      return `
+        ${exerciseHtml}
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:12.5px; font-weight:700; color:var(--text-secondary);">Оціни легкість пригадування (Алгоритм FSRS-6):</span>
+            <span class="badge-pill badge-sky">Цільове утримання: 90%</span>
+          </div>
+          <div class="fsrs-bar">
+            <button class="fsrs-btn fsrs-again" onclick="submitFsrsReview('AGAIN', ${intervals.AGAIN})">
+              Знову <span>${intervals.AGAIN} дн.</span>
+            </button>
+            <button class="fsrs-btn fsrs-hard" onclick="submitFsrsReview('HARD', ${intervals.HARD})">
+              Важко <span>${intervals.HARD} дн.</span>
+            </button>
+            <button class="fsrs-btn fsrs-good" onclick="submitFsrsReview('GOOD', ${intervals.GOOD})">
+              Добре <span>${intervals.GOOD} дн.</span>
+            </button>
+            <button class="fsrs-btn fsrs-easy" onclick="submitFsrsReview('EASY', ${intervals.EASY})">
+              Легко <span>${intervals.EASY} дн.</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function checkScenarioOption(btn, isCorrect, feedback) {
+      btn.classList.add(isCorrect ? "correct" : "wrong");
+      const box = document.getElementById("exerciseFeedbackBox");
+      box.innerHTML = `<div class="card" style="border-color:${isCorrect ? "var(--emerald)" : "var(--coral)"};">
+        <strong>${isCorrect ? "✅ Точно в ціль!" : "❌ Пастка!"}</strong> ${escapeHtml(feedback)}
+      </div>`;
+    }
+
+    function checkBugHunterLine(btn, isBug, explanation) {
+      btn.classList.add(isBug ? "bug-found" : "bug-missed");
+      const box = document.getElementById("exerciseFeedbackBox");
+      if (isBug) {
+        box.innerHTML = `<div class="card" style="border-color:var(--emerald);">
+          <strong>✅ Баг знайдено!</strong> ${escapeHtml(explanation)}
+        </div>`;
+      } else {
+        box.innerHTML = `<div class="card" style="border-color:var(--coral);">
+          <strong>❌ Цей рядок коректний.</strong> Шукай рядок, який створює тихе спотворення цифр.
+        </div>`;
+      }
+    }
+
+    function checkBossAuditItem(btn, isSabotage, explanation, summary) {
+      btn.classList.add(isSabotage ? "correct" : "wrong");
+      const box = document.getElementById("exerciseFeedbackBox");
+      box.innerHTML = `<div class="card" style="border-color:${isSabotage ? "var(--emerald)" : "var(--amber)"};">
+        <p>${escapeHtml(explanation)}</p>
+        <p style="margin-top:6px; color:#34D399; font-weight:700;">📊 Реальна картина: ${escapeHtml(summary)}</p>
+      </div>`;
+    }
+
+    function submitFsrsReview(rating, intervalDays) {
+      const lesson = getCurrentLesson();
+      if (!lesson) return;
+      const prev = state.progress[lesson.id] || {
+        stability: 0,
+        difficulty: 5.0,
+        reps: 0,
+        lapses: 0,
+        mastered: false,
+        isLeech: false,
+        bossClaimed: false
+      };
+
+      const reps = prev.reps + 1;
+      const lapses = rating === "AGAIN" ? prev.lapses + 1 : prev.lapses;
+      const newStability = rating === "AGAIN"
+        ? Math.max(0.4, (prev.stability || 1.0) * 0.5)
+        : Math.max(1.5, (prev.stability || 1.5) * (rating === "EASY" ? 3.2 : (rating === "GOOD" ? 2.3 : 1.3)));
+      const newDifficulty = fsrsClamp(
+        prev.difficulty + (rating === "AGAIN" ? 0.8 : (rating === "HARD" ? 0.3 : (rating === "EASY" ? -0.4 : -0.1))),
+        1.0,
+        10.0
+      );
+      const isLeech = rating === "AGAIN" && lapses >= 4;
+      const mastered = rating !== "AGAIN" && (newStability >= 14 || reps >= 2);
+
+      let xpGain = lesson.xp_reward || 30;
+      if (lesson.id === "boss_w1_quarterly_audit") {
+        if (!prev.bossClaimed && rating !== "AGAIN") {
+          xpGain = 150;
+          state.maxGraceDays = Math.max(state.maxGraceDays, 3);
+          state.graceDays = Math.min(state.maxGraceDays, state.graceDays + 1);
+          prev.bossClaimed = true;
+        } else {
+          xpGain = 30;
+        }
+      } else if (rating === "EASY") {
+        xpGain += 5;
+      }
+
+      state.progress[lesson.id] = {
+        ...prev,
+        stability: Number(newStability.toFixed(2)),
+        difficulty: Number(newDifficulty.toFixed(2)),
+        reps,
+        lapses,
+        intervalDays,
+        mastered,
+        isLeech
+      };
+      state.totalXp += xpGain;
+
+      // Move to next lesson in pool
+      const pool = getFilteredLessons();
+      const idx = pool.findIndex(l => l.id === lesson.id);
+      const nextLesson = pool[(idx + 1) % pool.length] || lesson;
+      state.currentLessonId = nextLesson.id;
+      state.currentStep = 1;
+      saveState();
+      renderTodayTab();
+    }
+
+    function selectLesson(id) {
+      state.currentLessonId = id;
+      state.currentStep = 1;
+      saveState();
+      renderTodayTab();
+    }
+
+    function goToStep(step) {
+      state.currentStep = step;
+      renderTodayTab();
+    }
+
+    /********************************************************************
+     * 5. TAB 2: SKILL MAP & FSRS METRICS
+     ********************************************************************/
+    function renderMapTab() {
+      const container = document.getElementById("tab-map");
+      const cardsHtml = allLessons.map(l => {
+        const p = state.progress[l.id];
+        const statusBadge = p?.isLeech
+          ? `<span class="badge-pill badge-coral">🩸 П'явка (Lapses: ${p.lapses})</span>`
+          : (p?.mastered
+            ? `<span class="badge-pill badge-emerald">✅ Засвоєно (S=${p.stability}д, D=${p.difficulty})</span>`
+            : (p?.reps
+              ? `<span class="badge-pill badge-amber">🔄 На повторенні (S=${p.stability}д)</span>`
+              : `<span class="badge-pill badge-sky">🆕 Новий урок</span>`));
+
+        return `
+          <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:12px; cursor:pointer;" onclick="openLessonFromMap('${l.id}')">
+            <div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                <span class="badge-pill badge-violet">Хвиля ${l.wave || 1} · ${escapeHtml(l.module)}</span>
+                ${statusBadge}
+              </div>
+              <div style="font-size:14px; font-weight:700; margin-top:6px;">${escapeHtml(l.title)}</div>
+              <div style="font-size:12px; color:var(--text-secondary); margin-top:3px;">${escapeHtml(l.tldr)}</div>
+            </div>
+            <button class="btn-outline" style="white-space:nowrap;">Відкрити →</button>
+          </div>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="card-elevated">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+              <h3 style="font-size:16px;">🗺️ Карта навичок та параметри пам'яті FSRS-6</h3>
+              <p style="font-size:12.5px; color:var(--text-secondary); margin-top:2px;">
+                <strong>S (Stability)</strong> — скільки днів пам'ять тримає 90% надійності · <strong>D (Difficulty)</strong> — складність від 1 до 10.
+              </p>
+            </div>
+            <span class="badge-pill badge-emerald">Усього уроків: ${allLessons.length}</span>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          ${cardsHtml}
+        </div>
+      `;
+    }
+
+    function openLessonFromMap(id) {
+      state.currentLessonId = id;
+      state.currentStep = 1;
+      saveState();
+      switchTab("today");
+    }
+
+    /********************************************************************
+     * 6. TAB 3: ARENA (5 INTERACTIVE SIMULATOR LABS)
+     ********************************************************************/
+    function renderArenaTab() {
+      const container = document.getElementById("tab-arena");
+      const labNames = [
+        "1. SQL JOIN-Рентген",
+        "2. Query Folding & ЄДРПОУ",
+        "3. CFO: ПДВ & Знижки",
+        "4. Star Schema & DAX",
+        "5. Детектив 1С & Бліц"
+      ];
+
+      const chipsHtml = labNames.map((name, idx) => {
+        const done = state.completedLabs.includes("lab_" + idx) ? " ✅" : "";
+        return `<button class="lab-chip ${state.activeArenaLab === idx ? "active" : ""}" onclick="selectArenaLab(${idx})">${name}${done}</button>`;
+      }).join("");
+
+      let labContentHtml = "";
+      if (state.activeArenaLab === 0) labContentHtml = renderJoinXrayArena();
+      else if (state.activeArenaLab === 1) labContentHtml = renderQueryFoldingArena();
+      else if (state.activeArenaLab === 2) labContentHtml = renderCfoArena();
+      else if (state.activeArenaLab === 3) labContentHtml = renderDaxArena();
+      else labContentHtml = renderOneCDetectiveArena();
+
+      container.innerHTML = `
+        <div class="lab-selector">${chipsHtml}</div>
+        ${labContentHtml}
+      `;
+    }
+
+    function selectArenaLab(idx) {
+      state.activeArenaLab = idx;
+      renderArenaTab();
+    }
+
+    function awardArenaLabXp(labKey, xp) {
+      if (!state.completedLabs.includes(labKey)) {
+        state.completedLabs.push(labKey);
+        state.totalXp += xp;
+        saveState();
+      }
+    }
+
+    /* Lab 1: SQL JOIN X-Ray */
+    function renderJoinXrayArena() {
+      const cfg = state.joinConfig;
+      // Base orders: #101 (100k, status PAID, 2 payments: 60k + 40k), #102 (50k, status NULL, 0 payments), #103 (30k, status CANCELLED, 0 payments)
+      let rows = [];
+      const includeUnpaid = cfg.joinType === "LEFT";
+      const dup101 = cfg.protection !== "CTE_GROUP_BY";
+      const keepNull102 = cfg.filter === "ISNULL_SAFE";
+
+      // Order #101
+      if (dup101) {
+        rows.push({ id: 101, client: "ТОВ Альфа", orderAmt: 100000, paidAmt: 60000, status: "PAID", dup: true });
+        rows.push({ id: 101, client: "ТОВ Альфа", orderAmt: 100000, paidAmt: 40000, status: "PAID", dup: true });
+      } else {
+        rows.push({ id: 101, client: "ТОВ Альфа", orderAmt: 100000, paidAmt: 100000, status: "PAID", dup: false });
+      }
+
+      // Order #102 (status NULL, unpaid)
+      if (includeUnpaid && keepNull102) {
+        rows.push({ id: 102, client: "ФОП Бойко", orderAmt: 50000, paidAmt: 0, status: "NULL (Новий)", dup: false });
+      }
+
+      const sumOrders = rows.reduce((acc, r) => acc + r.orderAmt, 0);
+      const isSolved = cfg.joinType === "LEFT" && cfg.protection === "CTE_GROUP_BY" && cfg.filter === "ISNULL_SAFE";
+      if (isSolved) awardArenaLabXp("lab_0", 50);
+
+      const rowsHtml = rows.map(r => `
+        <tr class="${r.dup ? "row-dup" : "row-ok"}">
+          <td>#${r.id}</td>
+          <td>${r.client}</td>
+          <td>${r.orderAmt.toLocaleString("uk-UA")} грн</td>
+          <td>${r.paidAmt.toLocaleString("uk-UA")} грн</td>
+          <td>${r.status}</td>
+        </tr>
+      `).join("");
+
+      return `
+        <div class="card-elevated">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span class="badge-pill badge-violet">🔬 Лабораторія 1: SQL JOIN-Рентген (Fan-out & NULL)</span>
+            <span class="badge-pill ${isSolved ? "badge-emerald" : "badge-amber"}">
+              ${isSolved ? "✅ Місію вирішено (+50 XP)!" : "🎯 Ціль: 150 000 грн активних замовлень (#101 + #102) без дублів"}
+            </span>
+          </div>
+          <p style="font-size:13px; color:var(--text-secondary); margin-top:6px;">
+            Замовлення #101 (100 000 грн) оплачене двома платежами (60k + 40k). Замовлення #102 (50 000 грн) нове і має статус <code>NULL</code>. Замовлення #103 (30 000 грн) має статус <code>CANCELLED</code>. Налаштуй 3 перемикачі:
+          </p>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; margin-top:12px;">
+            <div class="card" style="padding:10px;">
+              <div class="stat-label">1. Тип JOIN</div>
+              <button class="option-btn ${cfg.joinType === "INNER" ? "wrong" : ""}" onclick="setJoinCfg('joinType','INNER')">INNER JOIN (втрачає неоплачені)</button>
+              <button class="option-btn ${cfg.joinType === "LEFT" ? "correct" : ""}" onclick="setJoinCfg('joinType','LEFT')">LEFT JOIN (зберігає #102)</button>
+            </div>
+            <div class="card" style="padding:10px;">
+              <div class="stat-label">2. Захист правої таблиці Payments</div>
+              <button class="option-btn ${cfg.protection === "NONE" ? "wrong" : ""}" onclick="setJoinCfg('protection','NONE')">Без агрегації (Fan-out ×2!)</button>
+              <button class="option-btn ${cfg.protection === "CTE_GROUP_BY" ? "correct" : ""}" onclick="setJoinCfg('protection','CTE_GROUP_BY')">CTE: GROUP BY order_id</button>
+            </div>
+            <div class="card" style="padding:10px;">
+              <div class="stat-label">3. Фільтр WHERE по статусу</div>
+              <button class="option-btn ${cfg.filter === "NOT_CANCELLED" ? "wrong" : ""}" onclick="setJoinCfg('filter','NOT_CANCELLED')">WHERE status &lt;&gt; 'CANCELLED'</button>
+              <button class="option-btn ${cfg.filter === "ISNULL_SAFE" ? "correct" : ""}" onclick="setJoinCfg('filter','ISNULL_SAFE')">WHERE ISNULL(status,'') &lt;&gt; 'CANCELLED'</button>
+            </div>
+          </div>
+
+          <table class="data-table">
+            <thead>
+              <tr><th>ID</th><th>Клієнт</th><th>Сума замовлення</th><th>Оплачено</th><th>Статус</th></tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+
+          <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="font-size:14px; font-weight:800;">
+              SUM(order_amount) = <span style="color:${isSolved ? "#34D399" : "#FB7185"};">${sumOrders.toLocaleString("uk-UA")} грн</span>
+              (Рядків: ${rows.length})
+            </div>
+            <div style="font-size:12px; color:var(--text-secondary);">
+              ${dup101 ? "⚠️ Замовлення #101 пораховано двічі (+100 000 грн повітря)!" : "✅ Без фантомних дублів"} ·
+              ${!keepNull102 ? "⚠️ Замовлення #102 з NULL тихо викинуте фільтром <>!" : "✅ NULL-замовлення #102 збережено"}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function setJoinCfg(key, val) {
+      state.joinConfig[key] = val;
+      renderArenaTab();
+    }
+
+    /* Lab 2: Query Folding & EDRPOU */
+    function renderQueryFoldingArena() {
+      const steps = state.qfSteps;
+      let foldingAlive = true;
+      const evaluated = steps.map(s => {
+        if (!s.folds) foldingAlive = false;
+        return { ...s, aliveHere: foldingAlive };
+      });
+      const firstTwoFold = evaluated[0].aliveHere && evaluated[1].aliveHere;
+      const isSolved = firstTwoFold && state.qfEdrpouFixed;
+      if (isSolved) awardArenaLabXp("lab_1", 50);
+
+      const stepsHtml = evaluated.map((s, idx) => `
+        <div class="card" style="padding:10px 12px; display:flex; justify-content:space-between; align-items:center; gap:10px; border-color:${s.aliveHere ? "rgba(16,185,129,0.4)" : "rgba(244,63,94,0.4)"};">
+          <div>
+            <span class="badge-pill ${s.aliveHere ? "badge-emerald" : "badge-coral"}">
+              ${s.aliveHere ? "🟢 View Native Query: ACTIVE (SQL Server)" : "🔴 Folding BROKEN (Локально в RAM)"}
+            </span>
+            <div style="font-size:13.5px; font-weight:700; margin-top:4px;">${escapeHtml(s.title)}</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-outline" onclick="moveQfStep(${idx}, -1)" ${idx === 0 ? "disabled" : ""}>▲</button>
+            <button class="btn-outline" onclick="moveQfStep(${idx}, 1)" ${idx === steps.length - 1 ? "disabled" : ""}>▼</button>
+          </div>
+        </div>
+      `).join("");
+
+      return `
+        <div class="card-elevated">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span class="badge-pill badge-violet">⚡ Лабораторія 2: Симулятор Query Folding та коду ЄДРПОУ</span>
+            <span class="badge-pill ${isSolved ? "badge-emerald" : "badge-amber"}">
+              ${isSolved ? "✅ Оптимізовано: 14 сек + ЄДРПОУ збережено (+50 XP)!" : `⏱️ Час оновлення: ${firstTwoFold ? "14 сек (650 тис. рядків)" : "18 хв 40 сек (8 000 000 рядків!)"}`}
+            </span>
+          </div>
+          <p style="font-size:13px; color:var(--text-secondary); margin-top:6px;">
+            Підніми кроки фільтрації дат і вибору колонок (які вміють складатися у SQL) <strong>вище</strong> за Merge із локальним Excel та Text.Proper, а також захисти 8-значний код ЄДРПОУ <code>00131564</code>:
+          </p>
+          <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">${stepsHtml}</div>
+          <div class="card" style="margin-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <div class="stat-label">Тип колонки ЄДРПОУ (Код клієнта 00131564)</div>
+              <div style="font-size:13.5px; font-weight:700; margin-top:4px;">
+                Поточний результат у таблиці: <code style="color:${state.qfEdrpouFixed ? "#34D399" : "#FB7185"};">${state.qfEdrpouFixed ? '"00131564" (8 знаків, JOIN працює)' : '131564 (Int64 зрізав нулі! Клієнт загубився)'}</code>
+              </div>
+            </div>
+            <button class="btn" onclick="state.qfEdrpouFixed = !state.qfEdrpouFixed; renderArenaTab();">
+              ${state.qfEdrpouFixed ? "✅ Застосовано Text.PadStart(..., 8, '0')" : "Виправити на Text.PadStart(8, '0')"}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function moveQfStep(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= state.qfSteps.length) return;
+      const arr = [...state.qfSteps];
+      const temp = arr[idx];
+      arr[idx] = arr[target];
+      arr[target] = temp;
+      state.qfSteps = arr;
+      renderArenaTab();
+    }
+
+    /* Lab 3: CFO Simulator (VAT 1/6 & Discount vs Volume) */
+    function renderCfoArena() {
+      const b = state.cfoBuckets;
+      const vatSolved = b.pnl === "0 грн" && b.cash === "+1 200 000 грн" && b.vat === "+200 000 грн";
+      const margin = 40;
+      const d = state.cfoDiscount;
+      const lift = state.cfoVolumeLift;
+      const oldProfit = 100 * 400; // 40 000 UAH
+      const newUnitProfit = 400 - (1000 * (d / 100));
+      const newUnits = Math.round(100 * (1 + lift / 100));
+      const newProfit = Math.round(newUnits * newUnitProfit);
+      const profitDelta = newProfit - oldProfit;
+      const isSolved = vatSolved && profitDelta >= 0 && d === 20;
+      if (isSolved) awardArenaLabXp("lab_2", 50);
+
+      return `
+        <div class="card-elevated">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span class="badge-pill badge-violet">💼 Лабораторія 3: CFO-Симулятор (ПДВ 20% за першою подією & Драма знижки)</span>
+            <span class="badge-pill ${isSolved ? "badge-emerald" : "badge-amber"}">
+              ${isSolved ? "✅ Обидві фінансові пастки закрито (+50 XP)!" : "🎯 Налаштуй 3 звіти жовтня та точку беззбитковості знижки 20%"}
+            </span>
+          </div>
+
+          <div class="card" style="margin-top:12px;">
+            <div class="stat-label">Частина А. 28 жовтня зайшов аванс 1 200 000 грн (з ПДВ 20%). Відвантаження — 10 листопада. Що покажуть звіти жовтня?</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-top:10px;">
+              <div>
+                <div style="font-size:12px; font-weight:700;">1. P&L Жовтня (Виручка без ПДВ)</div>
+                <select onchange="state.cfoBuckets.pnl=this.value; renderArenaTab();" style="width:100%; margin-top:4px; padding:8px; background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-subtle); border-radius:6px;">
+                  <option value="+1 000 000 грн" ${b.pnl==="+1 000 000 грн"?"selected":""}>+1 000 000 грн (пастка: ще не відвантажили!)</option>
+                  <option value="0 грн" ${b.pnl==="0 грн"?"selected":""}>0 грн (виручка буде в листопаді)</option>
+                </select>
+              </div>
+              <div>
+                <div style="font-size:12px; font-weight:700;">2. Cash Flow Жовтня (Банк)</div>
+                <select onchange="state.cfoBuckets.cash=this.value; renderArenaTab();" style="width:100%; margin-top:4px; padding:8px; background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-subtle); border-radius:6px;">
+                  <option value="+1 200 000 грн" ${b.cash==="+1 200 000 грн"?"selected":""}>+1 200 000 грн (усі живі гроші з ПДВ)</option>
+                  <option value="+1 000 000 грн" ${b.cash==="+1 000 000 грн"?"selected":""}>+1 000 000 грн</option>
+                </select>
+              </div>
+              <div>
+                <div style="font-size:12px; font-weight:700;">3. Зобов'язання ПДВ (п. 187.1 ПКУ)</div>
+                <select onchange="state.cfoBuckets.vat=this.value; renderArenaTab();" style="width:100%; margin-top:4px; padding:8px; background:var(--bg-card); color:var(--text-primary); border:1px solid var(--border-subtle); border-radius:6px;">
+                  <option value="+240 000 грн" ${b.vat==="+240 000 грн"?"selected":""}>+240 000 грн (пастка ШІ: 1.2M × 0.20)</option>
+                  <option value="+200 000 грн" ${b.vat==="+200 000 грн"?"selected":""}>+200 000 грн (1/6 від 1 200 000 грн)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:12px;">
+            <div class="stat-label">Частина Б. Ціна = 1 000 грн, Собівартість = 600 грн (Маржа 40%, Прибуток 40 000 грн на 100 шт.)</div>
+            <div style="margin-top:8px; font-size:13px;">
+              Знижка: <strong>${d}%</strong> · Приріст обсягу продажів у штуках: <strong>+${lift}%</strong> (${newUnits} шт.)
+            </div>
+            <input type="range" min="0" max="150" step="5" value="${lift}" oninput="state.cfoVolumeLift=Number(this.value); renderArenaTab();" style="width:100%; margin-top:8px;" />
+            <div style="font-size:13.5px; font-weight:700; margin-top:6px;">
+              Новий валовий прибуток: <span style="color:${profitDelta >= 0 ? "#34D399" : "#FB7185"};">${newProfit.toLocaleString("uk-UA")} грн (${profitDelta >= 0 ? "+" : ""}${profitDelta.toLocaleString("uk-UA")} грн)</span>
+              — перетягни повзунок обсягу до <strong>+100% (200 шт.)</strong>, щоб перекрити знижку 20%!
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* Lab 4: Star Schema & DAX Matrix X-Ray */
+    function renderDaxArena() {
+      const f = state.daxFormula;
+      const isSolved = f === "FIX_SUMX";
+      if (isSolved) awardArenaLabXp("lab_3", 50);
+
+      const rows = [
+        { id: "MANAGER_A", name: "Менеджер А", sales: 220000, bonus: 20000 },
+        { id: "MANAGER_B", name: "Менеджер Б", sales: 50000, bonus: 0 },
+        { id: "TOTAL", name: "Total (Підсумок)", sales: 270000, bonus: isSolved ? 20000 : 0 }
+      ];
+
+      return `
+        <div class="card-elevated">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span class="badge-pill badge-violet">📊 Лабораторія 4: DAX-Рентген підсумкового рядка Total</span>
+            <span class="badge-pill ${isSolved ? "badge-emerald" : "badge-amber"}">
+              ${isSolved ? "✅ Підсумок Total виправлено через SUMX(VALUES(...)) (+50 XP)!" : "⚠️ У рядку Total премія 0 грн замість 20 000 грн!"}
+            </span>
+          </div>
+          <p style="font-size:13px; color:var(--text-secondary); margin-top:6px;">
+            Умова премії: якщо продажі менеджера &gt; 200 000 грн, премія = 20 000 грн. Але для рядка <code>Total</code> поріг у наївній формулі перевіряється як &gt; 300 000 грн на рівні всієї компанії (270 000 грн &lt; 300 000 грн → 0 грн!). Перемкни DAX-формулу на ітератор <code>SUMX(VALUES(...))</code>:
+          </p>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
+            <button class="option-btn ${f === "NAIVE_IF" ? "wrong" : ""}" onclick="state.daxFormula='NAIVE_IF'; renderArenaTab();">
+              <strong>Наївна міра ШІ:</strong><br/><code>IF([Sales] &gt; [Target], 20000, 0)</code>
+            </button>
+            <button class="option-btn ${f === "FIX_SUMX" ? "correct" : ""}" onclick="state.daxFormula='FIX_SUMX'; renderArenaTab();">
+              <strong>Правильний ітератор DAX:</strong><br/><code>SUMX(VALUES(Dim_Manager[Manager]), IF([Sales] &gt; 200000, 20000, 0))</code>
+            </button>
+          </div>
+
+          <table class="data-table" style="margin-top:12px;">
+            <thead><tr><th>Рядок матриці</th><th>Продажі</th><th>Нарахована премія</th><th>Контекст фільтрації DAX</th></tr></thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr class="${r.id === "TOTAL" && !isSolved ? "row-dup" : "row-ok"}">
+                  <td><strong>${r.name}</strong></td>
+                  <td>${r.sales.toLocaleString("uk-UA")} грн</td>
+                  <td><strong>${r.bonus.toLocaleString("uk-UA")} грн</strong></td>
+                  <td>${r.id === "TOTAL"
+                    ? (isSolved ? "✅ SUMX пробігся по кожному менеджеру і склав 20 000 + 0 = 20 000 грн" : "❌ Фільтр по менеджеру ЗНЯТО: DAX порахував IF один раз для всього Total")
+                    : "Фільтр Dim_Manager активний"}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    /* Lab 5: 1C/BAS SQL Forensic */
+    function renderOneCDetectiveArena() {
+      const c = state.oneCConfig;
+      let rev = 0;
+      if (c.yearOffset) {
+        rev = 14200000;
+        if (c.filterMarked) rev -= 1100000;
+        if (c.filterPosted) rev -= 600000;
+      }
+      const isSolved = c.yearOffset && c.filterMarked && c.filterPosted;
+      if (isSolved) awardArenaLabXp("lab_4", 50);
+
+      return `
+        <div class="card-elevated">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <span class="badge-pill badge-violet">🕵️‍♂️ Лабораторія 5: Форензика таблиці 1С/BAS (_Document142)</span>
+            <span class="badge-pill ${isSolved ? "badge-emerald" : "badge-amber"}">
+              ${isSolved ? "✅ Збіг з ОСВ головбуха: 12 500 000 грн (+50 XP)!" : "🎯 Ціль ОСВ головбуха: 12 500 000 грн"}
+            </span>
+          </div>
+          <p style="font-size:13px; color:var(--text-secondary); margin-top:6px;">
+            У фізичній таблиці MS SQL <code>dbo._Document142</code> дати збережені зі зміщенням <code>+2000</code> років (<code>4026</code>), а серед рядків лежать позначені на видалення накладні (1,1 млн грн) та непроведені чернетки менеджерів (600 тис. грн). Увімкни всі 3 захисні фільтри:
+          </p>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:10px; margin-top:12px;">
+            <button class="option-btn ${c.yearOffset ? "correct" : "wrong"}" onclick="state.oneCConfig.yearOffset=!state.oneCConfig.yearOffset; renderArenaTab();">
+              1. Зміщення +2000 років (<code>_Date_Time &gt;= '4026-10-01'</code>): <strong>${c.yearOffset ? "УВІМКНЕНО" : "ВИМКНЕНО (0 грн)"}</strong>
+            </button>
+            <button class="option-btn ${c.filterMarked ? "correct" : "wrong"}" onclick="state.oneCConfig.filterMarked=!state.oneCConfig.filterMarked; renderArenaTab();">
+              2. Відсіяти видалені (<code>_Marked = 0x00</code>): <strong>${c.filterMarked ? "УВІМКНЕНО (-1,1 млн)" : "ВИМКНЕНО"}</strong>
+            </button>
+            <button class="option-btn ${c.filterPosted ? "correct" : "wrong"}" onclick="state.oneCConfig.filterPosted=!state.oneCConfig.filterPosted; renderArenaTab();">
+              3. Тільки проведені (<code>_Posted = 0x01</code>): <strong>${c.filterPosted ? "УВІМКНЕНО (-600 тис.)" : "ВИМКНЕНО"}</strong>
+            </button>
+          </div>
+
+          <div class="card" style="margin-top:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div style="font-size:15px; font-weight:800;">
+              SQL Виручка: <span style="color:${isSolved ? "#34D399" : "#FB7185"};">${rev.toLocaleString("uk-UA")} грн</span>
+              проти ОСВ Бухгалтерії: <span>12 500 000 грн</span>
+            </div>
+            <span class="badge-pill ${isSolved ? "badge-emerald" : "badge-coral"}">
+              Розбіжність: ${(rev - 12500000).toLocaleString("uk-UA")} грн
+            </span>
+          </div>
+        </div>
+      `;
+    }
+
+    /********************************************************************
+     * 7. TAB 4: DATA / JSON IMPORT & BACKUP
+     ********************************************************************/
+    function renderDataTab() {
+      const container = document.getElementById("tab-data");
+      container.innerHTML = `
+        <div class="card-elevated">
+          <h3 style="font-size:16px;">📦 Імпорт кастомних уроків (JSON Schema v2) та Бекап прогресу</h3>
+          <p style="font-size:12.5px; color:var(--text-secondary); margin-top:4px;">
+            Встав масив уроків у форматі JSON v2 або експортуй свій поточний прогрес у JSON.
+          </p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+            <button class="btn" onclick="loadSampleJsonIntoTextarea()">Завантажити приклад уроку (DAX DIVIDE)</button>
+            <button class="btn-outline" onclick="exportBackupToTextarea()">Експортувати мій бекап</button>
+            <button class="btn-outline" onclick="resetWebProgress()">Скинути прогрес демо</button>
+          </div>
+          <textarea id="jsonImportArea" class="json-input" style="margin-top:12px;" placeholder='Встав JSON масив уроків [ { "id": "...", "title": "...", ... } ]'></textarea>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+            <button class="btn" onclick="importJsonFromTextarea()">Валідувати та імпортувати JSON</button>
+            <span id="jsonStatusMsg" style="font-size:12.5px; font-weight:700;"></span>
+          </div>
+        </div>
+      `;
+    }
+
+    function loadSampleJsonIntoTextarea() {
+      const sample = [
+        {
+          id: "dax_006_divide_vs_slash",
+          title: "DIVIDE проти слеша (/): як уникнути Infinity у звітах Power BI",
+          module: "Power BI",
+          wave: 2,
+          order_index: 25,
+          fatigue_friendly: true,
+          cognitive_load: 1,
+          xp_reward: 30,
+          exercise_type: "scenario_choice",
+          tldr: "Завжди використовуй DIVIDE(a, b) замість a / b — інакше ділення на нуль поламає картки й експорт в Excel значенням Infinity.",
+          plain_explanation: "Коли у новому регіоні ще немає продажів, знаменник дорівнює 0. Звичайний оператор '/' повертає Infinity, а функція DIVIDE безпечно повертає BLANK().",
+          scenario_question: {
+            prompt: "У новому магазині План = 0 грн, а Факт = 45 000 грн. Що поверне формула [Факт] / [План] у DAX?",
+            options: [
+              { id: "a", text: "Значення Infinity, яке зламає графік і зведені таблиці Excel", is_correct: true, feedback: "Саме так! DIVIDE([Факт], [План]) безпечно поверне BLANK()." },
+              { id: "b", text: "Чистий нуль (0)", is_correct: false, feedback: "Нуль поверне лише DIVIDE із третім аргументом 0." }
+            ]
+          }
+        }
+      ];
+      document.getElementById("jsonImportArea").value = JSON.stringify(sample, null, 2);
+    }
+
+    function exportBackupToTextarea() {
+      const backup = {
+        schema_version: 2,
+        exported_at: Date.now(),
+        streak: state.streak,
+        total_xp: state.totalXp,
+        completed_lab_missions: state.completedLabs,
+        progress: state.progress
+      };
+      document.getElementById("jsonImportArea").value = JSON.stringify(backup, null, 2);
+      document.getElementById("jsonStatusMsg").textContent = "✅ Бекап згенеровано у текстове поле";
+    }
+
+    function importJsonFromTextarea() {
+      const raw = document.getElementById("jsonImportArea").value.trim();
+      const msg = document.getElementById("jsonStatusMsg");
+      if (!raw) {
+        msg.style.color = "#FB7185";
+        msg.textContent = "❌ Поле порожнє";
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const seenIds = new Set();
+          for (const item of parsed) {
+            if (!item.id || !item.title || !item.tldr) {
+              throw new Error("Урок повинен мати id, title та tldr");
+            }
+            if (seenIds.has(item.id)) {
+              throw new Error("Дублікат ID у пакеті: " + item.id);
+            }
+            seenIds.add(item.id);
+          }
+          for (const item of parsed) {
+            const idx = allLessons.findIndex(l => l.id === item.id);
+            if (idx >= 0) allLessons[idx] = item;
+            else allLessons.push(item);
+          }
+          updateSidebar();
+          msg.style.color = "#34D399";
+          msg.textContent = `✅ Успішно імпортовано уроків: ${parsed.length}`;
+        } else if (parsed && parsed.schema_version) {
+          state.totalXp = Math.max(0, Number(parsed.total_xp) || 0);
+          state.streak = Math.max(0, Number(parsed.streak) || 1);
+          state.completedLabs = Array.isArray(parsed.completed_lab_missions) ? parsed.completed_lab_missions : [];
+          state.progress = parsed.progress || {};
+          saveState();
+          msg.style.color = "#34D399";
+          msg.textContent = "✅ Бекап прогресу успішно відновлено!";
+        } else {
+          throw new Error("Невідомий формат JSON");
+        }
+      } catch (e) {
+        msg.style.color = "#FB7185";
+        msg.textContent = "❌ Помилка: " + e.message;
+      }
+    }
+
+    function resetWebProgress() {
+      localStorage.removeItem(STORAGE_KEY);
+      location.reload();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeJs(str) {
+      return String(str || "")
+        .replace(/\\/g, "\\\\")
+        .replace(/'/g, "\\'")
+        .replace(/\n/g, " ");
+    }
+
+    // Initialize
+    loadSavedState();
+    updateSidebar();
+    renderActiveTab();
+    loadUkrainianLessonsJson();
+  </script>
+</body>
+</html>
