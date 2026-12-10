@@ -45,14 +45,17 @@ class FsrsScheduler(
     fun desiredRetentionForWave(wave: Int): Double = if (wave <= 1) 0.90 else 0.87
 
     fun retrievability(elapsedDays: Double, stability: Double): Double {
-        if (stability <= 0.0) return 0.0
-        val t = elapsedDays.coerceAtLeast(0.0)
-        return (1.0 + factor * t / stability).pow(decay).coerceIn(0.0, 1.0)
+        if (!stability.isFinite() || stability <= 0.0) return 0.0
+        val safeElapsed = if (elapsedDays.isFinite()) elapsedDays.coerceAtLeast(0.0) else 0.0
+        val raw = (1.0 + factor * safeElapsed / stability).pow(decay)
+        return if (raw.isFinite()) raw.coerceIn(0.0, 1.0) else 0.0
     }
 
     fun nextIntervalDays(stability: Double, desiredRetention: Double): Int {
-        val safeS = stability.coerceAtLeast(0.1)
-        val rawInterval = (safeS / factor) * (desiredRetention.pow(1.0 / decay) - 1.0)
+        val safeS = if (stability.isFinite()) stability.coerceAtLeast(0.1) else 0.1
+        val safeRetention = if (desiredRetention.isFinite()) desiredRetention.coerceIn(0.70, 0.99) else 0.90
+        val rawInterval = (safeS / factor) * (safeRetention.pow(1.0 / decay) - 1.0)
+        if (!rawInterval.isFinite()) return 1
         return rawInterval.roundToInt().coerceIn(1, maximumIntervalDays)
     }
 
@@ -75,19 +78,21 @@ class FsrsScheduler(
         val desiredRetention = desiredRetentionForWave(wave)
         val isNewCard = current == null ||
             current.fsrsState == FsrsCardState.NEW ||
+            !current.stability.isFinite() ||
             current.stability <= 0.0
 
         if (isNewCard) {
             val initS = initStability(rating)
             val initD = initDifficulty(rating)
-            val newReps = (current?.reps ?: 0) + 1
-            val existingLapses = current?.lapses ?: 0
+            val newReps = (current?.reps?.coerceAtLeast(0) ?: 0) + 1
+            val existingLapses = current?.lapses?.coerceAtLeast(0) ?: 0
             val isLeech = when (rating) {
                 FsrsRating.GOOD, FsrsRating.EASY -> false
                 FsrsRating.HARD -> current?.isLeech == true
                 FsrsRating.AGAIN -> existingLapses >= LEECH_LAPSE_THRESHOLD
             }
 
+            val goodInitInterval = nextIntervalDays(initStability(FsrsRating.GOOD), desiredRetention).coerceAtLeast(1)
             val (nextState, nextStatus, intervalDays) = when (rating) {
                 FsrsRating.AGAIN -> Triple(
                     FsrsCardState.LEARNING,
@@ -102,12 +107,12 @@ class FsrsScheduler(
                 FsrsRating.GOOD -> Triple(
                     FsrsCardState.REVIEW,
                     LessonStatus.MASTERED,
-                    nextIntervalDays(initS, desiredRetention).coerceAtLeast(1)
+                    goodInitInterval
                 )
                 FsrsRating.EASY -> Triple(
                     FsrsCardState.REVIEW,
                     LessonStatus.MASTERED,
-                    max(2, nextIntervalDays(initS, desiredRetention))
+                    max(goodInitInterval + 1, nextIntervalDays(initS, desiredRetention)).coerceAtMost(maximumIntervalDays)
                 )
             }
 
@@ -130,8 +135,8 @@ class FsrsScheduler(
         val elapsedDays = elapsedMillis.toDouble() / DAY_MILLIS.toDouble()
         val isSameDayReview = elapsedDays < 1.0
 
-        val currentS = current.stability.coerceAtLeast(0.1)
-        val currentD = current.difficulty.coerceIn(1.0, 10.0)
+        val currentS = if (current.stability.isFinite()) current.stability.coerceAtLeast(0.1) else 0.1
+        val currentD = if (current.difficulty.isFinite()) current.difficulty.coerceIn(1.0, 10.0) else 5.0
         val currentR = retrievability(elapsedDays, currentS)
 
         val newD = nextDifficulty(currentD, rating)
@@ -141,8 +146,10 @@ class FsrsScheduler(
             else -> nextRecallStability(newD, currentS, currentR, rating)
         }
 
-        val newReps = current.reps + 1
-        val newLapses = if (rating == FsrsRating.AGAIN) current.lapses + 1 else current.lapses
+        val safeReps = current.reps.coerceAtLeast(0)
+        val safeLapses = current.lapses.coerceAtLeast(0)
+        val newReps = safeReps + 1
+        val newLapses = if (rating == FsrsRating.AGAIN) safeLapses + 1 else safeLapses
         val isLeech = when (rating) {
             FsrsRating.GOOD, FsrsRating.EASY -> false
             FsrsRating.HARD -> current.isLeech
@@ -158,12 +165,19 @@ class FsrsScheduler(
             FsrsRating.HARD, FsrsRating.GOOD, FsrsRating.EASY -> LessonStatus.MASTERED
         }
 
-        val rawHard = nextIntervalDays(newS, desiredRetention)
+        val rawInterval = nextIntervalDays(newS, desiredRetention)
+        val goodReferenceS = if (isSameDayReview) {
+            shortTermStability(currentS, FsrsRating.GOOD)
+        } else {
+            nextRecallStability(nextDifficulty(currentD, FsrsRating.GOOD), currentS, currentR, FsrsRating.GOOD)
+        }
+        val goodInterval = nextIntervalDays(goodReferenceS, desiredRetention).coerceAtLeast(1)
+
         val intervalDays = when (rating) {
             FsrsRating.AGAIN -> 1
-            FsrsRating.HARD -> rawHard.coerceAtLeast(1)
-            FsrsRating.GOOD -> rawHard.coerceAtLeast(1)
-            FsrsRating.EASY -> max(rawHard, 2)
+            FsrsRating.HARD -> rawInterval.coerceIn(1, goodInterval)
+            FsrsRating.GOOD -> goodInterval
+            FsrsRating.EASY -> max(rawInterval, goodInterval + 1).coerceAtMost(maximumIntervalDays)
         }
 
         return FsrsScheduleOutcome(

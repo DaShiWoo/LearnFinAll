@@ -21,7 +21,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.TableChart
@@ -62,42 +61,6 @@ import com.example.ui.theme.TextSecondary
 
 const val LAB_ID_JOIN_XRAY = "join_xray"
 
-private data class UpcomingLabSpec(
-    val id: String,
-    val number: Int,
-    val title: String,
-    val subtitle: String,
-    val tag: String,
-    val icon: ImageVector
-)
-
-private val UPCOMING_LABS = listOf(
-    UpcomingLabSpec(
-        id = "cfo_3_statements",
-        number = 3,
-        title = "Пульт CFO & 3 Звіти",
-        subtitle = "Крути відстрочку, запаси й CAPEX — відстежуй міст між P&L та Cash Flow.",
-        tag = "Фінанси",
-        icon = Icons.Filled.Tune
-    ),
-    UpcomingLabSpec(
-        id = "star_schema_dax",
-        number = 4,
-        title = "Зірка + Окуляри DAX",
-        subtitle = "Просвіти контекст фільтрації, зв'язки 1 → * та пастки Many-to-Many.",
-        tag = "Power BI",
-        icon = Icons.Filled.Hub
-    ),
-    UpcomingLabSpec(
-        id = "date_detective_1c",
-        number = 5,
-        title = "Дата-Детектив 1С & Бліц",
-        subtitle = "Лови зсув +2000 років у вигрузках 1С/BAS, ПДВ за першою подією та дублікати.",
-        tag = "1С / Аудит",
-        icon = Icons.Filled.Policy
-    )
-)
-
 @Composable
 fun ArenaScreen(
     completedLabMissions: Set<String>,
@@ -112,8 +75,28 @@ fun ArenaScreen(
     val queryFoldingSolvedCount = queryFoldingMissionIds.count { it in completedLabMissions }
     val queryFoldingTotalCount = queryFoldingMissionIds.size
 
-    val totalSolvedCount = joinXraySolvedCount + queryFoldingSolvedCount
-    val totalPlayableMissions = joinXrayTotalCount + queryFoldingTotalCount
+    val cfoMissionIds = CFO_SIMULATOR_MISSIONS.map { it.id }
+    val cfoSolvedCount = cfoMissionIds.count { it in completedLabMissions }
+    val cfoTotalCount = cfoMissionIds.size
+
+    val powerBiMissionIds = POWER_BI_STAR_DAX_MISSIONS.map { it.id }
+    val powerBiSolvedCount = powerBiMissionIds.count { it in completedLabMissions }
+    val powerBiTotalCount = powerBiMissionIds.size
+
+    val detectiveMissionIds = DETECTIVE_BLITZ_MISSIONS.map { it.id }
+    val detectiveSolvedCount = detectiveMissionIds.count { it in completedLabMissions }
+    val detectiveTotalCount = detectiveMissionIds.size
+
+    val totalSolvedCount = joinXraySolvedCount +
+        queryFoldingSolvedCount +
+        cfoSolvedCount +
+        powerBiSolvedCount +
+        detectiveSolvedCount
+    val totalPlayableMissions = joinXrayTotalCount +
+        queryFoldingTotalCount +
+        cfoTotalCount +
+        powerBiTotalCount +
+        detectiveTotalCount
     val allPlayableSolved = totalSolvedCount == totalPlayableMissions
 
     Column(
@@ -203,10 +186,42 @@ fun ArenaScreen(
                 }
 
                 Text(
-                    text = "Нуль набору коду з клавіатури — натискай перемикачі й бач очима, як SQL та фінансові правила змінюють цифри у звіті.",
+                    text = "Нуль набору коду з клавіатури — усі 5 тренажерів Арени відкрито! Тисни перемикачі, крути повзунки та свайпай пастки ШІ.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
+
+                // Overall Arena Mastery Header Pill
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (allPlayableSolved) EmeraldContainer else Slate850,
+                    border = BorderStroke(
+                        1.dp,
+                        if (allPlayableSolved) Emerald500 else Sky400.copy(alpha = 0.55f)
+                    ),
+                    modifier = Modifier.testTag("arena_mastery_header_pill")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (allPlayableSolved) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = "Усі місії Арени пройдено",
+                                tint = Emerald400,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Text(
+                            text = "Пройдено місій Арени: $totalSolvedCount / $totalPlayableMissions",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (allPlayableSolved) Emerald400 else Sky300,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
@@ -250,33 +265,65 @@ fun ArenaScreen(
             onClick = { onOpenLab(LAB_ID_QUERY_FOLDING) }
         )
 
-        // Roadmap Section Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "ДАЛІ НА АРЕНІ",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "${UPCOMING_LABS.size} симулятори в розробці",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextMuted
-            )
-        }
+        // Lab #3 — PLAYABLE NOW
+        PlayableLabCard(
+            labTag = "ЛАБ #3 · ГРАТИ ЗАРАЗ",
+            techTag = "Фінанси",
+            title = "Пульт CFO & 3 Звіти",
+            subtitle = "Крути повзунки знижок, FIFO та CCC і розкладай ПДВ по 3 звітах",
+            icon = Icons.Filled.Tune,
+            previewChips = listOf(
+                Triple("ПДВ 1/6", Sky400, SkyContainer),
+                Triple("Знижка 20%", Amber400, AmberContainer),
+                Triple("FIFO · CCC", Emerald400, EmeraldContainer)
+            ),
+            solvedCount = cfoSolvedCount,
+            totalCount = cfoTotalCount,
+            ctaLabel = "Запустити Пульт CFO (+180 XP)",
+            cardTestTag = "arena_lab_cfo_simulator",
+            badgeTestTag = "cfo_simulator_progress_badge",
+            onClick = { onOpenLab(LAB_ID_CFO_SIMULATOR) }
+        )
 
-        // Labs 3-5 Locked Preview Cards
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            UPCOMING_LABS.forEach { lab ->
-                LockedLabPreviewCard(lab = lab)
-            }
-        }
+        // Lab #4 — PLAYABLE NOW
+        PlayableLabCard(
+            labTag = "ЛАБ #4 · ГРАТИ ЗАРАЗ",
+            techTag = "Power BI",
+            title = "Зірка + Окуляри DAX",
+            subtitle = "Збери чисту схему 'Зірка' на канвасі та побач очима, чому Total у DAX бреше",
+            icon = Icons.Filled.Hub,
+            previewChips = listOf(
+                Triple("1 → * Зірка", Sky400, SkyContainer),
+                Triple("SUMX Total", Emerald400, EmeraldContainer),
+                Triple("DIVIDE · 0,15с", Amber400, AmberContainer)
+            ),
+            solvedCount = powerBiSolvedCount,
+            totalCount = powerBiTotalCount,
+            ctaLabel = "Запустити Зірку + DAX (+145 XP)",
+            cardTestTag = "arena_lab_star_schema_dax",
+            badgeTestTag = "star_schema_dax_progress_badge",
+            onClick = { onOpenLab(LAB_ID_POWER_BI_STAR_DAX) }
+        )
+
+        // Lab #5 — PLAYABLE NOW (All 5 Arena Labs Unlocked!)
+        PlayableLabCard(
+            labTag = "ЛАБ #5 · ГРАТИ ЗАРАЗ",
+            techTag = "1С / Бліц",
+            title = "Дата-Детектив 1С & Свайп-Бліц",
+            subtitle = "Розслідуй баги 1С/BAS у сирій базі та прожени 60-сек радар пасток ШІ",
+            icon = Icons.Filled.Policy,
+            previewChips = listOf(
+                Triple("_YearOffset", Sky400, SkyContainer),
+                Triple("Lookback 45д", Emerald400, EmeraldContainer),
+                Triple("60с Бліц", Amber400, AmberContainer)
+            ),
+            solvedCount = detectiveSolvedCount,
+            totalCount = detectiveTotalCount,
+            ctaLabel = "Запустити Детектив 1С & Бліц (+150 XP)",
+            cardTestTag = "arena_lab_date_detective_1c",
+            badgeTestTag = "date_detective_1c_progress_badge",
+            onClick = { onOpenLab(LAB_ID_DETECTIVE_BLITZ) }
+        )
 
         Spacer(modifier = Modifier.height(14.dp))
     }
@@ -490,92 +537,5 @@ private fun MiniPreviewChip(
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
-    }
-}
-
-@Composable
-private fun LockedLabPreviewCard(
-    lab: UpcomingLabSpec
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Slate850.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, Slate700.copy(alpha = 0.65f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("arena_lab_locked_${lab.id}")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Slate800,
-                border = BorderStroke(1.dp, Slate700)
-            ) {
-                Icon(
-                    imageVector = lab.icon,
-                    contentDescription = null,
-                    tint = TextMuted,
-                    modifier = Modifier
-                        .padding(10.dp)
-                        .size(22.dp)
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = "Лаб #${lab.number} · ${lab.tag}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextMuted
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = AmberContainer.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, Amber400.copy(alpha = 0.45f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Lock,
-                                contentDescription = "Скоро",
-                                tint = Amber400,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = "Скоро",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Amber400,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-                Text(
-                    text = lab.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextSecondary
-                )
-                Text(
-                    text = lab.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted
-                )
-            }
-        }
     }
 }

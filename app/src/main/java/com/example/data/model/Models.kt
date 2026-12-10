@@ -56,10 +56,10 @@ data class FreeRecallChallenge(
 
 @JsonClass(generateAdapter = true)
 data class AiAgentAudit(
-    @Json(name = "mistake_title") val mistakeTitle: String,
-    @Json(name = "mistake_description") val mistakeDescription: String,
+    @Json(name = "mistake_title") val mistakeTitle: String = "",
+    @Json(name = "mistake_description") val mistakeDescription: String = "",
     @Json(name = "red_flags") val redFlags: List<String> = emptyList(),
-    @Json(name = "verification_prompt") val verificationPrompt: String
+    @Json(name = "verification_prompt") val verificationPrompt: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -67,7 +67,7 @@ data class ScenarioOption(
     @Json(name = "id") val id: String,
     @Json(name = "text") val text: String,
     @Json(name = "is_correct") val isCorrect: Boolean,
-    @Json(name = "feedback") val feedback: String
+    @Json(name = "feedback") val feedback: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -88,11 +88,11 @@ data class Lesson(
     @Json(name = "prerequisites") val prerequisites: List<String> = emptyList(),
     @Json(name = "tags") val tags: List<String> = emptyList(),
     @Json(name = "tldr") val tldr: String,
-    @Json(name = "plain_explanation") val plainExplanation: String,
+    @Json(name = "plain_explanation") val plainExplanation: String = "",
     @Json(name = "numeric_example") val numericExample: String = "",
     @Json(name = "code_snippet") val codeSnippet: String? = null,
     @Json(name = "code_language") val codeLanguage: String? = null,
-    @Json(name = "ai_agent_audit") val aiAgentAudit: AiAgentAudit,
+    @Json(name = "ai_agent_audit") val aiAgentAudit: AiAgentAudit = AiAgentAudit(),
     @Json(name = "scenario_question") val scenarioQuestion: ScenarioQuestion = ScenarioQuestion(),
     @Json(name = "is_custom") val isCustom: Boolean = false,
     // v2.1 optional fields with safe defaults for full v1 JSON compatibility
@@ -170,7 +170,9 @@ data class FinDataBackup(
     @Json(name = "streak_state") val streakState: StreakState = StreakState(),
     @Json(name = "user_progress") val userProgress: List<LessonProgress> = emptyList(),
     @Json(name = "custom_lessons") val customLessons: List<Lesson> = emptyList(),
-    @Json(name = "checked_red_flags") val checkedRedFlags: List<String> = emptyList()
+    @Json(name = "checked_red_flags") val checkedRedFlags: List<String> = emptyList(),
+    @Json(name = "completed_lab_missions") val completedLabMissions: List<String> = emptyList(),
+    @Json(name = "blitz_high_score") val blitzHighScore: Int = 0
 )
 
 enum class EnergyMode {

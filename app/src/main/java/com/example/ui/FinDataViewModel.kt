@@ -52,6 +52,7 @@ data class FinDataUiState(
     val showImportDialog: Boolean = false,
     val lastImportResult: ImportResult? = null,
     val completedLabMissions: Set<String> = emptySet(),
+    val blitzHighScore: Int = 0,
     val activeLabId: String? = null
 )
 
@@ -115,8 +116,9 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
     val uiState: StateFlow<FinDataUiState> = combine(
         persistedSnapshot,
         repository.completedLabMissionsFlow,
+        repository.blitzHighScoreFlow,
         interactionState
-    ) { persisted, completedLabMissions, local ->
+    ) { persisted, completedLabMissions, blitzHighScore, local ->
         val now = System.currentTimeMillis()
         val lessons = persisted.lessons
         val progressMap = persisted.progressMap
@@ -153,17 +155,21 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
         val showBacklogRecoveryOption = totalDueReviewsCount > BACKLOG_THRESHOLD || streakState.backlogModeEnabled
         val allowNewCards = !streakState.backlogModeEnabled && !isNewCardCapReached
 
+        val eligibleIds = eligibleForMode.mapTo(HashSet()) { it.id }
         val nextUncompleted = if (allowNewCards) {
-            eligibleForMode
-                .filter { lesson ->
-                    val p = progressMap[lesson.id]
-                    val isUncompleted = p == null || p.status == LessonStatus.NEW
-                    val prereqsMet = lesson.prerequisites.all { preId ->
+            val uncompletedForMode = eligibleForMode.filter { lesson ->
+                val p = progressMap[lesson.id]
+                p == null || p.status == LessonStatus.NEW
+            }
+            val strictCandidates = uncompletedForMode.filter { lesson ->
+                lesson.prerequisites
+                    .filter { it in eligibleIds }
+                    .all { preId ->
                         val preStatus = progressMap[preId]?.status
                         preStatus == LessonStatus.MASTERED || preStatus == LessonStatus.REVIEW
                     }
-                    isUncompleted && prereqsMet
-                }
+            }
+            (strictCandidates.ifEmpty { uncompletedForMode })
                 .sortedWith(compareBy<Lesson> { it.wave }.thenBy { it.orderIndex })
                 .firstOrNull()
         } else {
@@ -237,6 +243,7 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
             showImportDialog = local.showImportDialog,
             lastImportResult = local.lastImportResult,
             completedLabMissions = completedLabMissions,
+            blitzHighScore = blitzHighScore,
             activeLabId = local.activeLabId
         )
     }.stateIn(
@@ -278,6 +285,10 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
             val awarded = repository.awardLabXp(missionId, xp)
             onResult(awarded)
         }
+    }
+
+    fun updateBlitzHighScore(score: Int): Boolean {
+        return repository.saveBlitzHighScoreIfHigher(score)
     }
 
     fun selectEnergyMode(mode: EnergyMode) {
@@ -386,18 +397,22 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
 
     fun startQuickReviewAnyCard() {
         val state = uiState.value
-        val pool = if (state.energyMode == EnergyMode.FATIGUE) {
+        val currentPinnedId = interactionState.value.pinnedLessonId ?: state.activeLesson?.id
+        val basePool = if (state.energyMode == EnergyMode.FATIGUE) {
             state.lessons.filter { it.fatigueFriendly && it.cognitiveLoad <= 2 }
         } else {
             state.lessons
         }
-        val oldestReviewed = pool.minByOrNull { state.progressMap[it.id]?.lastReviewedAt ?: 0L }
+        val pool = basePool.filter { it.id != currentPinnedId }.ifEmpty { basePool }
+        val reviewedInPool = pool.filter { state.progressMap[it.id]?.lastReviewedAt != null }
+        val targetLesson = reviewedInPool.minByOrNull { state.progressMap[it.id]?.lastReviewedAt ?: Long.MAX_VALUE }
+            ?: pool.sortedWith(compareBy<Lesson> { it.wave }.thenBy { it.orderIndex }).firstOrNull()
             ?: state.lessons.firstOrNull()
             ?: return
 
         interactionState.update {
             it.copy(
-                pinnedLessonId = oldestReviewed.id,
+                pinnedLessonId = targetLesson.id,
                 cardStep = 1,
                 selectedOptionId = null
             )

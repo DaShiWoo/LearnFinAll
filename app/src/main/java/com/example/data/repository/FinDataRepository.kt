@@ -72,10 +72,27 @@ class FinDataRepository(
     private val _completedLabMissionsFlow = MutableStateFlow(readCompletedLabMissions())
     val completedLabMissionsFlow: StateFlow<Set<String>> = _completedLabMissionsFlow.asStateFlow()
 
+    private val _blitzHighScoreFlow = MutableStateFlow(readBlitzHighScore())
+    val blitzHighScoreFlow: StateFlow<Int> = _blitzHighScoreFlow.asStateFlow()
+
     private fun readCompletedLabMissions(): Set<String> {
         return labsPrefs?.getStringSet(KEY_COMPLETED_LAB_MISSIONS, emptySet())
             ?.toSet()
             ?: emptySet()
+    }
+
+    private fun readBlitzHighScore(): Int {
+        return labsPrefs?.getInt(KEY_BLITZ_HIGH_SCORE, 0)?.coerceAtLeast(0) ?: 0
+    }
+
+    fun saveBlitzHighScoreIfHigher(score: Int): Boolean {
+        val current = if (labsPrefs != null) readBlitzHighScore() else _blitzHighScoreFlow.value
+        if (score > current) {
+            labsPrefs?.edit()?.putInt(KEY_BLITZ_HIGH_SCORE, score)?.apply()
+            _blitzHighScoreFlow.value = score
+            return true
+        }
+        return false
     }
 
     fun previewFsrsIntervals(
@@ -138,7 +155,19 @@ class FinDataRepository(
 
         if (existing.todayEpochDay == today) return@withContext
 
-        val lastActive = existing.lastActiveEpochDay
+        // Guard against clock rollback or future backup dates
+        if (existing.todayEpochDay > today) {
+            val clampedLastActive = existing.lastActiveEpochDay?.coerceAtMost(today)
+            streakDao.upsertStreakState(
+                existing.copy(
+                    todayEpochDay = today,
+                    lastActiveEpochDay = clampedLastActive
+                )
+            )
+            return@withContext
+        }
+
+        val lastActive = existing.lastActiveEpochDay?.coerceAtMost(today)
         val updated = if (lastActive == null || existing.currentStreak == 0) {
             existing.copy(
                 completedTodayCount = 0,
@@ -156,7 +185,7 @@ class FinDataRepository(
                     freezeUsedRecently = false
                 )
                 else -> {
-                    val missedDays = (daysGap - 1L).toInt()
+                    val missedDays = (daysGap - 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                     if (missedDays <= existing.graceDaysRemaining) {
                         existing.copy(
                             graceDaysRemaining = (existing.graceDaysRemaining - missedDays).coerceAtLeast(0),
@@ -169,7 +198,7 @@ class FinDataRepository(
                     } else {
                         existing.copy(
                             currentStreak = 0,
-                            graceDaysRemaining = existing.maxGraceDays,
+                            graceDaysRemaining = existing.maxGraceDays.coerceAtLeast(1),
                             completedTodayCount = 0,
                             newCardsCompletedToday = 0,
                             todayEpochDay = today,
@@ -417,6 +446,8 @@ class FinDataRepository(
             (parsedBackup.userProgress.isNotEmpty() ||
                 parsedBackup.customLessons.isNotEmpty() ||
                 parsedBackup.checkedRedFlags.isNotEmpty() ||
+                parsedBackup.completedLabMissions.isNotEmpty() ||
+                parsedBackup.blitzHighScore > 0 ||
                 parsedBackup.exportedAt > 0L)
         ) {
             val customCount = if (parsedBackup.customLessons.isNotEmpty()) {
@@ -425,16 +456,29 @@ class FinDataRepository(
                 res.lessonsAdded
             } else 0
 
-            if (parsedBackup.userProgress.isNotEmpty()) {
-                progressDao.upsertAllProgress(parsedBackup.userProgress.map { it.toEntity() })
+            val validProgress = parsedBackup.userProgress.filter { it.lessonId.isNotBlank() }
+            if (validProgress.isNotEmpty()) {
+                progressDao.upsertAllProgress(validProgress.map { it.toEntity() })
             }
-            if (parsedBackup.checkedRedFlags.isNotEmpty()) {
-                checkedRedFlagDao.insertAllFlags(parsedBackup.checkedRedFlags.map { CheckedRedFlagEntity(it) })
+            val validFlags = parsedBackup.checkedRedFlags.filter { it.isNotBlank() }
+            if (validFlags.isNotEmpty()) {
+                checkedRedFlagDao.insertAllFlags(validFlags.map { CheckedRedFlagEntity(it) })
+            }
+            val validMissions = parsedBackup.completedLabMissions.filter { it.isNotBlank() }
+            if (validMissions.isNotEmpty()) {
+                val currentCompleted = if (labsPrefs != null) readCompletedLabMissions() else _completedLabMissionsFlow.value
+                val mergedCompleted = (currentCompleted + validMissions).toSet()
+                labsPrefs?.edit()?.putStringSet(KEY_COMPLETED_LAB_MISSIONS, mergedCompleted)?.apply()
+                _completedLabMissionsFlow.value = mergedCompleted
+            }
+            if (parsedBackup.blitzHighScore > 0) {
+                saveBlitzHighScoreIfHigher(parsedBackup.blitzHighScore.coerceAtLeast(0))
             }
             streakDao.upsertStreakState(parsedBackup.streakState.toEntity())
+            reconcileStreakForToday()
             return@withContext ImportResult(
                 lessonsAdded = customCount,
-                progressRestored = parsedBackup.userProgress.size
+                progressRestored = validProgress.size
             )
         }
 
@@ -453,29 +497,77 @@ class FinDataRepository(
         if (lessons.isEmpty()) {
             return ImportResult(errorMessage = "У JSON немає жодного уроку.")
         }
+        val duplicateIds = lessons.groupBy { it.id.trim() }.filter { it.key.isNotEmpty() && it.value.size > 1 }.keys
+        if (duplicateIds.isNotEmpty()) {
+            return ImportResult(
+                errorMessage = "У масиві JSON виявлено дублікати ID уроків: ${duplicateIds.joinToString(", ")}."
+            )
+        }
         val invalid = lessons.firstOrNull { lesson ->
-            val hasValidExercise = lesson.scenarioQuestion.options.size >= 2 ||
-                lesson.bugHunterChallenge?.lines?.isNotEmpty() == true ||
-                lesson.bossAuditChallenge?.items?.isNotEmpty() == true ||
-                lesson.freeRecall != null
+            val opts = lesson.scenarioQuestion.options
+            val hasValidScenario = lesson.scenarioQuestion.prompt.isNotBlank() &&
+                opts.size >= 2 &&
+                opts.any { it.isCorrect } &&
+                opts.all { it.id.isNotBlank() && it.text.isNotBlank() } &&
+                opts.map { it.id }.distinct().size == opts.size
+            val hasMalformedScenario = opts.isNotEmpty() && !hasValidScenario
+
+            val bugChallenge = lesson.bugHunterChallenge
+            val hasValidBugHunter = bugChallenge != null &&
+                bugChallenge.lines.isNotEmpty() &&
+                bugChallenge.lines.any { it.isBug }
+            val hasMalformedBugHunter = bugChallenge != null && !hasValidBugHunter
+
+            val bossChallenge = lesson.bossAuditChallenge
+            val hasValidBossAudit = bossChallenge != null &&
+                bossChallenge.items.isNotEmpty() &&
+                bossChallenge.items.any { it.isSabotage }
+            val hasMalformedBossAudit = bossChallenge != null && !hasValidBossAudit
+
+            val recall = lesson.freeRecall
+            val hasValidFreeRecall = recall != null &&
+                recall.question.isNotBlank() &&
+                recall.idealAnswer.isNotBlank()
+            val hasMalformedFreeRecall = recall != null && !hasValidFreeRecall
+
+            val hasAnyValidExercise = hasValidScenario || hasValidBugHunter || hasValidBossAudit || hasValidFreeRecall
+
             lesson.id.isBlank() ||
                 lesson.title.isBlank() ||
                 lesson.module.isBlank() ||
                 lesson.tldr.isBlank() ||
-                !hasValidExercise
+                hasMalformedScenario ||
+                hasMalformedBugHunter ||
+                hasMalformedBossAudit ||
+                hasMalformedFreeRecall ||
+                !hasAnyValidExercise
         }
         if (invalid != null) {
             return ImportResult(
-                errorMessage = "Урок '${invalid.id.ifBlank { "без id" }}' неповний: потрібні id, title, module, tldr та щонайменше одна вправа (scenario_question, bug_hunter_challenge, boss_audit_challenge або free_recall)."
+                errorMessage = "Урок '${invalid.id.ifBlank { "без id" }}' неповний або містить некоректну вправу: потрібні id, title, module, tldr та коректно заповнена вправа (scenario_question з правильною відповіддю, bug_hunter_challenge з рядком is_bug=true, boss_audit_challenge з is_sabotage=true або free_recall)."
             )
         }
         val normalized = lessons.mapIndexed { idx, lesson ->
+            val hasScenario = lesson.scenarioQuestion.options.size >= 2 && lesson.scenarioQuestion.options.any { it.isCorrect }
+            val hasBug = lesson.bugHunterChallenge?.lines?.any { it.isBug } == true
+            val hasBoss = lesson.bossAuditChallenge?.items?.any { it.isSabotage } == true
+            val declaredType = lesson.exerciseType.ifBlank { ExerciseTypes.SCENARIO_CHOICE }
+            val resolvedExerciseType = when {
+                declaredType == ExerciseTypes.BUG_HUNTER && hasBug -> ExerciseTypes.BUG_HUNTER
+                declaredType == ExerciseTypes.BOSS_AUDIT && hasBoss -> ExerciseTypes.BOSS_AUDIT
+                (declaredType == ExerciseTypes.SCENARIO_CHOICE || declaredType == ExerciseTypes.QUICK_AUDIT_TF) && hasScenario -> declaredType
+                hasBug -> ExerciseTypes.BUG_HUNTER
+                hasBoss -> ExerciseTypes.BOSS_AUDIT
+                hasScenario -> ExerciseTypes.SCENARIO_CHOICE
+                else -> declaredType
+            }
+
             lesson.copy(
                 wave = lesson.wave.coerceIn(1, 3),
                 cognitiveLoad = lesson.cognitiveLoad.coerceIn(1, 3),
                 orderIndex = if (lesson.orderIndex == 0) 100 + idx else lesson.orderIndex,
                 xpReward = lesson.xpReward.coerceAtLeast(5),
-                exerciseType = lesson.exerciseType.ifBlank { ExerciseTypes.SCENARIO_CHOICE },
+                exerciseType = resolvedExerciseType,
                 isCustom = true
             )
         }
@@ -491,6 +583,8 @@ class FinDataRepository(
         val streak = streakDao.getStreakStateOnce()?.toDomain()
             ?: StreakState(todayEpochDay = currentEpochDay())
         val checkedFlags = checkedRedFlagDao.getAllFlagKeysOnce()
+        val completedMissions = (if (labsPrefs != null) readCompletedLabMissions() else _completedLabMissionsFlow.value).sorted()
+        val highScore = if (labsPrefs != null) readBlitzHighScore() else _blitzHighScoreFlow.value
 
         val backup = FinDataBackup(
             schemaVersion = 2,
@@ -498,7 +592,9 @@ class FinDataRepository(
             streakState = streak,
             userProgress = allProgress,
             customLessons = allLessons,
-            checkedRedFlags = checkedFlags
+            checkedRedFlags = checkedFlags,
+            completedLabMissions = completedMissions,
+            blitzHighScore = highScore
         )
         backupAdapter.toJson(backup)
     }
@@ -536,34 +632,36 @@ class FinDataRepository(
     private fun LessonProgressEntity.toDomain(): LessonProgress = LessonProgress(
         lessonId = lessonId,
         status = runCatching { LessonStatus.valueOf(status) }.getOrDefault(LessonStatus.NEW),
-        repetitions = maxOf(repetitions, reps),
-        intervalDays = intervalDays,
+        repetitions = maxOf(repetitions, reps).coerceAtLeast(0),
+        intervalDays = intervalDays.coerceAtLeast(0),
         lastReviewedAt = lastReviewedAt,
         nextReviewAt = nextReviewAt,
         lastAnswerCorrect = lastAnswerCorrect,
-        stability = stability,
-        difficulty = difficulty,
-        reps = maxOf(reps, repetitions),
-        lapses = lapses,
+        stability = if (stability.isFinite() && stability >= 0.0) stability else 0.0,
+        difficulty = if (difficulty.isFinite()) difficulty.coerceIn(0.0, 10.0) else 0.0,
+        reps = maxOf(reps, repetitions).coerceAtLeast(0),
+        lapses = lapses.coerceAtLeast(0),
         fsrsState = runCatching { FsrsCardState.valueOf(fsrsState) }.getOrDefault(FsrsCardState.NEW),
         isLeech = isLeech,
         bossRewardClaimed = bossRewardClaimed
     )
 
     private fun LessonProgress.toEntity(): LessonProgressEntity {
-        val syncedReps = maxOf(reps, repetitions)
+        val syncedReps = maxOf(reps, repetitions).coerceAtLeast(0)
+        val safeStability = if (stability.isFinite() && stability >= 0.0) stability else 0.0
+        val safeDifficulty = if (difficulty.isFinite()) difficulty.coerceIn(0.0, 10.0) else 0.0
         return LessonProgressEntity(
             lessonId = lessonId,
             status = status.name,
             repetitions = syncedReps,
-            intervalDays = intervalDays,
+            intervalDays = intervalDays.coerceAtLeast(0),
             lastReviewedAt = lastReviewedAt,
             nextReviewAt = nextReviewAt,
             lastAnswerCorrect = lastAnswerCorrect,
-            stability = stability,
-            difficulty = difficulty,
+            stability = safeStability,
+            difficulty = safeDifficulty,
             reps = syncedReps,
-            lapses = lapses,
+            lapses = lapses.coerceAtLeast(0),
             fsrsState = fsrsState.name,
             isLeech = isLeech,
             bossRewardClaimed = bossRewardClaimed
@@ -587,23 +685,29 @@ class FinDataRepository(
         lastCompletedModule = lastCompletedModule
     )
 
-    private fun StreakState.toEntity(): StreakStateEntity = StreakStateEntity(
-        id = 1,
-        currentStreak = currentStreak,
-        bestStreak = bestStreak,
-        graceDaysRemaining = graceDaysRemaining,
-        maxGraceDays = maxGraceDays,
-        lastActiveEpochDay = lastActiveEpochDay,
-        completedTodayCount = completedTodayCount,
-        dailyGoal = dailyGoal,
-        todayEpochDay = todayEpochDay,
-        freezeUsedRecently = freezeUsedRecently,
-        totalXp = totalXp,
-        dailyNewCardLimit = dailyNewCardLimit.coerceIn(1, 5),
-        newCardsCompletedToday = newCardsCompletedToday.coerceAtLeast(0),
-        backlogModeEnabled = backlogModeEnabled,
-        lastCompletedModule = lastCompletedModule
-    )
+    private fun StreakState.toEntity(): StreakStateEntity {
+        val safeStreak = currentStreak.coerceAtLeast(0)
+        val safeBest = maxOf(bestStreak, safeStreak).coerceAtLeast(0)
+        val safeMaxGrace = maxGraceDays.coerceIn(1, 5)
+        val safeGrace = graceDaysRemaining.coerceIn(0, safeMaxGrace)
+        return StreakStateEntity(
+            id = 1,
+            currentStreak = safeStreak,
+            bestStreak = safeBest,
+            graceDaysRemaining = safeGrace,
+            maxGraceDays = safeMaxGrace,
+            lastActiveEpochDay = lastActiveEpochDay,
+            completedTodayCount = completedTodayCount.coerceAtLeast(0),
+            dailyGoal = dailyGoal.coerceIn(1, 20),
+            todayEpochDay = todayEpochDay,
+            freezeUsedRecently = freezeUsedRecently,
+            totalXp = totalXp.coerceAtLeast(0),
+            dailyNewCardLimit = dailyNewCardLimit.coerceIn(1, 5),
+            newCardsCompletedToday = newCardsCompletedToday.coerceAtLeast(0),
+            backlogModeEnabled = backlogModeEnabled,
+            lastCompletedModule = lastCompletedModule
+        )
+    }
 
     internal fun currentEpochDay(nowMillis: Long = System.currentTimeMillis()): Long {
         val shiftedLocal = Calendar.getInstance().apply {
@@ -624,5 +728,6 @@ class FinDataRepository(
         const val BUNDLED_UA_LESSONS_ASSET = "ua_lessons_v2.json"
         const val LABS_PREFS_NAME = "findata_labs_prefs"
         private const val KEY_COMPLETED_LAB_MISSIONS = "completed_lab_missions"
+        const val KEY_BLITZ_HIGH_SCORE = "blitz_high_score"
     }
 }

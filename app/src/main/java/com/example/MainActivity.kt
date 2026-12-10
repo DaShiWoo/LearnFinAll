@@ -67,9 +67,15 @@ import com.example.ui.FinDataViewModel
 import com.example.ui.components.FinDataTopHeader
 import com.example.ui.components.StreakFreezeDialog
 import com.example.ui.labs.ArenaScreen
+import com.example.ui.labs.CfoSimulatorLabScreen
+import com.example.ui.labs.DetectiveBlitzLabScreen
 import com.example.ui.labs.JoinXrayLabScreen
+import com.example.ui.labs.LAB_ID_CFO_SIMULATOR
+import com.example.ui.labs.LAB_ID_DETECTIVE_BLITZ
 import com.example.ui.labs.LAB_ID_JOIN_XRAY
+import com.example.ui.labs.LAB_ID_POWER_BI_STAR_DAX
 import com.example.ui.labs.LAB_ID_QUERY_FOLDING
+import com.example.ui.labs.PowerBiStarDaxLabScreen
 import com.example.ui.labs.QueryFoldingLabScreen
 import com.example.ui.screens.AiAuditContent
 import com.example.ui.screens.LibraryImportScreen
@@ -420,6 +426,44 @@ fun FinDataApp(
                                             },
                                             onCopyCode = { code ->
                                                 copyToClipboard("Power Query M", code, "M-код скопійовано")
+                                            },
+                                            onBack = viewModel::closeLab
+                                        )
+
+                                        LAB_ID_CFO_SIMULATOR -> CfoSimulatorLabScreen(
+                                            completedLabMissions = uiState.completedLabMissions,
+                                            onMissionSolved = { missionId, xp ->
+                                                viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    if (awarded) {
+                                                        showMessage("Місію пройдено! +$xp XP нараховано")
+                                                    }
+                                                }
+                                            },
+                                            onBack = viewModel::closeLab
+                                        )
+
+                                        LAB_ID_POWER_BI_STAR_DAX -> PowerBiStarDaxLabScreen(
+                                            completedLabMissions = uiState.completedLabMissions,
+                                            onMissionSolved = { missionId, xp ->
+                                                viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    if (awarded) {
+                                                        showMessage("Місію пройдено! +$xp XP нараховано")
+                                                    }
+                                                }
+                                            },
+                                            onBack = viewModel::closeLab
+                                        )
+
+                                        LAB_ID_DETECTIVE_BLITZ -> DetectiveBlitzLabScreen(
+                                            completedLabMissions = uiState.completedLabMissions,
+                                            blitzHighScore = uiState.blitzHighScore,
+                                            onSaveBlitzHighScore = viewModel::updateBlitzHighScore,
+                                            onMissionSolved = { missionId, xp ->
+                                                viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    if (awarded) {
+                                                        showMessage("Місію пройдено! +$xp XP нараховано")
+                                                    }
+                                                }
                                             },
                                             onBack = viewModel::closeLab
                                         )

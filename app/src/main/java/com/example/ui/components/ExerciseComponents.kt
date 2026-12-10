@@ -616,6 +616,7 @@ fun ScenarioChoiceExerciseView(
     intervalPreviews: Map<FsrsRating, Int>,
     onSelectOption: (String) -> Unit,
     onRate: (FsrsRating, Boolean) -> Unit,
+    isQuickAudit: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val selectedOption = question.options.firstOrNull { it.id == selectedOptionId }
@@ -626,9 +627,9 @@ fun ScenarioChoiceExerciseView(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "РОБОЧА СИТУАЦІЯ",
+            text = if (isQuickAudit) "ШВИДКИЙ АУДИТ: ПРАВДА ЧИ ПАСТКА?" else "РОБОЧА СИТУАЦІЯ",
             style = MaterialTheme.typography.labelSmall,
-            color = Sky300,
+            color = if (isQuickAudit) Amber400 else Sky300,
             fontWeight = FontWeight.Bold
         )
         Text(

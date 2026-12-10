@@ -80,6 +80,7 @@ import com.example.ui.components.BossAuditExerciseView
 import com.example.ui.components.BugHunterExerciseView
 import com.example.ui.components.CodeSnippetBox
 import com.example.ui.components.FreeRecallBlindTestView
+import com.example.ui.components.FsrsRatingBar
 import com.example.ui.components.ScenarioChoiceExerciseView
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
@@ -429,7 +430,8 @@ private fun LessonCardContainer(
         progress?.fsrsState == FsrsCardState.REVIEW &&
         progress?.status == LessonStatus.MASTERED &&
         (progress?.stability ?: 0.0) >= 4.0 &&
-        lesson.freeRecall != null
+        lesson.freeRecall?.question?.isNotBlank() == true &&
+        lesson.freeRecall.idealAnswer.isNotBlank()
 
     // When a card is a leech, force Step 1 (ELI5) before the user can proceed or retry.
     var leechStep1Acknowledged by remember(lesson.id) { mutableStateOf(false) }
@@ -982,6 +984,7 @@ private fun StepThreeAiAudit(
                 text = when (lesson.exerciseType) {
                     ExerciseTypes.BUG_HUNTER -> "Далі: зловити баг"
                     ExerciseTypes.BOSS_AUDIT -> "Далі: Boss-аудит (+150 XP)"
+                    ExerciseTypes.QUICK_AUDIT_TF -> "Далі: швидкий аудит"
                     else -> "Далі: практичне питання"
                 },
                 style = MaterialTheme.typography.titleMedium
@@ -1006,32 +1009,69 @@ private fun StepFourMiniGame(
     onClaimBossAuditReward: () -> Unit,
     onRate: (FsrsRating, Boolean?) -> Unit
 ) {
+    val hasValidBugHunter = lesson.bugHunterChallenge?.lines?.any { it.isBug } == true
+    val hasValidBossAudit = lesson.bossAuditChallenge?.items?.any { it.isSabotage } == true
+    val hasValidScenario = lesson.scenarioQuestion.options.size >= 2
+
     when {
-        lesson.exerciseType == ExerciseTypes.BUG_HUNTER && lesson.bugHunterChallenge != null -> {
+        lesson.exerciseType == ExerciseTypes.BUG_HUNTER && hasValidBugHunter -> {
             BugHunterExerciseView(
                 lessonId = lesson.id,
-                challenge = lesson.bugHunterChallenge,
+                challenge = lesson.bugHunterChallenge!!,
                 intervalPreviews = intervalPreviews,
                 onRate = { rating, correct -> onRate(rating, correct) }
             )
         }
-        lesson.exerciseType == ExerciseTypes.BOSS_AUDIT && lesson.bossAuditChallenge != null -> {
+        lesson.exerciseType == ExerciseTypes.BOSS_AUDIT && hasValidBossAudit -> {
             BossAuditExerciseView(
                 lessonId = lesson.id,
-                challenge = lesson.bossAuditChallenge,
+                challenge = lesson.bossAuditChallenge!!,
                 rewardAlreadyClaimed = bossAuditRewardClaimed,
                 intervalPreviews = intervalPreviews,
                 onAllSabotagesFound = onClaimBossAuditReward,
                 onRate = { rating, correct -> onRate(rating, correct) }
             )
         }
-        else -> {
+        hasValidScenario -> {
             ScenarioChoiceExerciseView(
                 question = lesson.scenarioQuestion,
                 selectedOptionId = selectedOptionId,
                 intervalPreviews = intervalPreviews,
                 onSelectOption = onSelectOption,
+                onRate = { rating, correct -> onRate(rating, correct) },
+                isQuickAudit = lesson.exerciseType == ExerciseTypes.QUICK_AUDIT_TF
+            )
+        }
+        hasValidBugHunter -> {
+            BugHunterExerciseView(
+                lessonId = lesson.id,
+                challenge = lesson.bugHunterChallenge!!,
+                intervalPreviews = intervalPreviews,
                 onRate = { rating, correct -> onRate(rating, correct) }
+            )
+        }
+        hasValidBossAudit -> {
+            BossAuditExerciseView(
+                lessonId = lesson.id,
+                challenge = lesson.bossAuditChallenge!!,
+                rewardAlreadyClaimed = bossAuditRewardClaimed,
+                intervalPreviews = intervalPreviews,
+                onAllSabotagesFound = onClaimBossAuditReward,
+                onRate = { rating, correct -> onRate(rating, correct) }
+            )
+        }
+        lesson.freeRecall != null -> {
+            FreeRecallBlindTestView(
+                lessonId = lesson.id,
+                freeRecall = lesson.freeRecall,
+                intervalPreviews = intervalPreviews,
+                onRate = { rating, correct -> onRate(rating, correct) }
+            )
+        }
+        else -> {
+            FsrsRatingBar(
+                intervalPreviews = intervalPreviews,
+                onRate = { rating -> onRate(rating, rating != FsrsRating.AGAIN) }
             )
         }
     }
