@@ -292,13 +292,34 @@ fun FinDataApp(
                                     onSelectEnergyMode = viewModel::selectEnergyMode,
                                     onSetCardStep = viewModel::setCardStep,
                                     onSelectOption = viewModel::selectScenarioOption,
-                                    onCompleteLesson = { remembered ->
-                                        viewModel.completeCurrentLesson(remembered)
+                                    onRateLesson = { rating, correct ->
+                                        viewModel.rateCurrentLesson(rating, correct)
+                                        val msg = when (rating) {
+                                            com.example.data.model.FsrsRating.AGAIN -> "Повернули на повторення · +5 XP"
+                                            com.example.data.model.FsrsRating.HARD -> "Заплановано ближче повторення"
+                                            com.example.data.model.FsrsRating.GOOD -> "Чудово! FSRS оновив інтервал"
+                                            com.example.data.model.FsrsRating.EASY -> "Легко! Інтервал збільшено (+5 бонус XP)"
+                                        }
+                                        showMessage(msg)
+                                    },
+                                    onClaimBossAuditReward = { lessonId ->
+                                        viewModel.claimBossAuditReward(lessonId) { graceAdded ->
+                                            showMessage(
+                                                if (graceAdded) {
+                                                    "Boss-аудит пройдено! +150 XP та +1 Заморозка серії"
+                                                } else {
+                                                    "Boss-аудит пройдено! +150 XP (заморозка вже повна)"
+                                                }
+                                            )
+                                        }
+                                    },
+                                    onToggleBacklogMode = { enabled ->
+                                        viewModel.setBacklogModeEnabled(enabled)
                                         showMessage(
-                                            if (remembered) {
-                                                "Записано! Повторення заплановано"
+                                            if (enabled) {
+                                                "Увімкнено розгрібання завалу (0 нових карток)"
                                             } else {
-                                                "Повернули в чергу на завтра"
+                                                "Нові картки знову ввімкнено"
                                             }
                                         )
                                     },

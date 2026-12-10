@@ -29,6 +29,7 @@ data class FinDataUiState(
     val progressMap: Map<String, LessonProgress> = emptyMap(),
     val streakState: StreakState = StreakState(),
     val activeLesson: Lesson? = null,
+    val activeLessonProgress: LessonProgress? = null,
     val activeLessonIsPinned: Boolean = false,
     val activeLessonIsDueReview: Boolean = false,
     val dueReviewsCount: Int = 0,
@@ -38,6 +39,7 @@ data class FinDataUiState(
     val showBacklogRecoveryOption: Boolean = false,
     val backlogModeEnabled: Boolean = false,
     val fsrsIntervalPreviews: Map<FsrsRating, Int> = emptyMap(),
+    val bossAuditRewardClaimedForLessonId: String? = null,
     val cardStep: Int = 1,
     val selectedOptionId: String? = null,
     val auditSearchQuery: String = "",
@@ -55,6 +57,7 @@ private data class LocalInteractionState(
     val energyMode: EnergyMode = EnergyMode.STANDARD,
     val pinnedLessonId: String? = null,
     val lastCompletedModule: String? = null,
+    val bossAuditRewardClaimedForLessonId: String? = null,
     val cardStep: Int = 1,
     val selectedOptionId: String? = null,
     val auditSearchQuery: String = "",
@@ -203,6 +206,7 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
             progressMap = progressMap,
             streakState = streakState,
             activeLesson = activeLesson,
+            activeLessonProgress = activeLesson?.let { progressMap[it.id] },
             activeLessonIsPinned = pinnedLesson != null,
             activeLessonIsDueReview = isDue,
             dueReviewsCount = interleavedDueReviews.size,
@@ -212,6 +216,7 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
             showBacklogRecoveryOption = showBacklogRecoveryOption,
             backlogModeEnabled = streakState.backlogModeEnabled,
             fsrsIntervalPreviews = fsrsPreviews,
+            bossAuditRewardClaimedForLessonId = local.bossAuditRewardClaimedForLessonId,
             cardStep = local.cardStep,
             selectedOptionId = local.selectedOptionId,
             auditSearchQuery = local.auditSearchQuery,
@@ -243,10 +248,14 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
     fun selectEnergyMode(mode: EnergyMode) {
         interactionState.update { state ->
             // Preserve pinnedLessonId when switching between FATIGUE, STANDARD, and AUDIT modes.
-            val maxSteps = if (mode == EnergyMode.FATIGUE) 2 else 3
+            // In FATIGUE mode, Step 2 (Український кейс) is auto-skipped to Step 3 (Де косячить ШІ).
+            val adjustedStep = when {
+                mode == EnergyMode.FATIGUE && state.cardStep == 2 -> 3
+                else -> state.cardStep.coerceIn(1, 4)
+            }
             state.copy(
                 energyMode = mode,
-                cardStep = state.cardStep.coerceIn(1, maxSteps)
+                cardStep = adjustedStep
             )
         }
     }
@@ -304,10 +313,20 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
                 it.copy(
                     pinnedLessonId = null,
                     lastCompletedModule = lesson.module,
+                    bossAuditRewardClaimedForLessonId = null,
                     cardStep = 1,
                     selectedOptionId = null
                 )
             }
+        }
+    }
+
+    fun claimBossAuditReward(lessonId: String, onRewardGranted: (graceAdded: Boolean) -> Unit) {
+        if (interactionState.value.bossAuditRewardClaimedForLessonId == lessonId) return
+        interactionState.update { it.copy(bossAuditRewardClaimedForLessonId = lessonId) }
+        viewModelScope.launch {
+            val graceAdded = repository.claimBossAuditBonus()
+            onRewardGranted(graceAdded)
         }
     }
 

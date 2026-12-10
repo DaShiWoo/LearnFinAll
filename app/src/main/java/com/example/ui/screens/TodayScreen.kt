@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -30,21 +29,30 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FactCheck
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,28 +68,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.EnergyMode
+import com.example.data.model.ExerciseTypes
+import com.example.data.model.FsrsRating
 import com.example.data.model.Lesson
-import com.example.data.model.ScenarioOption
+import com.example.data.model.LessonProgress
 import com.example.ui.FinDataUiState
 import com.example.ui.components.AiRedFlagCard
+import com.example.ui.components.BossAuditExerciseView
+import com.example.ui.components.BugHunterExerciseView
 import com.example.ui.components.CodeSnippetBox
+import com.example.ui.components.FreeRecallBlindTestView
+import com.example.ui.components.ScenarioChoiceExerciseView
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.Emerald400
 import com.example.ui.theme.Emerald500
 import com.example.ui.theme.EmeraldContainer
-import com.example.ui.theme.OnEmerald
 import com.example.ui.theme.OnSky
-import com.example.ui.theme.Rose400
-import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.Sky300
 import com.example.ui.theme.Sky400
 import com.example.ui.theme.SkyContainer
 import com.example.ui.theme.Slate700
-import com.example.ui.theme.Slate750
 import com.example.ui.theme.Slate800
 import com.example.ui.theme.Slate850
-import com.example.ui.theme.Slate900
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -92,7 +101,9 @@ fun TodayScreen(
     onSelectEnergyMode: (EnergyMode) -> Unit,
     onSetCardStep: (Int) -> Unit,
     onSelectOption: (String) -> Unit,
-    onCompleteLesson: (remembered: Boolean) -> Unit,
+    onRateLesson: (FsrsRating, Boolean?) -> Unit,
+    onClaimBossAuditReward: (String) -> Unit,
+    onToggleBacklogMode: (Boolean) -> Unit,
     onClearPinnedLesson: () -> Unit,
     onStartQuickReview: () -> Unit,
     onOpenLibraryTab: () -> Unit,
@@ -109,6 +120,16 @@ fun TodayScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
+        // Non-judgmental Backlog Recovery Banner when dueReviewsCount > 25 (or active)
+        if (uiState.dueReviewsCount > 25 || uiState.totalDueReviewsCount > 25 || uiState.backlogModeEnabled) {
+            BacklogRecoveryBanner(
+                dueCount = maxOf(uiState.dueReviewsCount, uiState.totalDueReviewsCount),
+                backlogModeEnabled = uiState.backlogModeEnabled,
+                onToggle = onToggleBacklogMode,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 6.dp)
+            )
+        }
+
         // Prominent Energy / Fatigue State Switcher
         EnergyModeSwitcher(
             selectedMode = uiState.energyMode,
@@ -176,20 +197,26 @@ fun TodayScreen(
                     EveningCompleteState(
                         completedToday = uiState.streakState.completedTodayCount,
                         isFatigueMode = uiState.energyMode == EnergyMode.FATIGUE,
+                        isNewCardCapReached = uiState.isNewCardCapReached,
+                        dailyNewLimit = uiState.streakState.dailyNewCardLimit,
                         onReviewAgain = onStartQuickReview,
                         onOpenLibrary = onOpenLibraryTab
                     )
                 } else {
                     LessonCardContainer(
                         lesson = activeLesson,
+                        progress = uiState.activeLessonProgress,
                         energyMode = uiState.energyMode,
                         isDueReview = uiState.activeLessonIsDueReview,
                         cardStep = uiState.cardStep,
                         selectedOptionId = uiState.selectedOptionId,
                         checkedRedFlags = uiState.checkedRedFlags,
+                        intervalPreviews = uiState.fsrsIntervalPreviews,
+                        bossAuditRewardClaimed = uiState.bossAuditRewardClaimedForLessonId == activeLesson.id,
                         onSetCardStep = onSetCardStep,
                         onSelectOption = onSelectOption,
-                        onCompleteLesson = onCompleteLesson,
+                        onRateLesson = onRateLesson,
+                        onClaimBossAuditReward = { onClaimBossAuditReward(activeLesson.id) },
                         onCopyCode = onCopyCode,
                         onCopyPrompt = onCopyPrompt,
                         onToggleRedFlag = onToggleRedFlag
@@ -198,6 +225,64 @@ fun TodayScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun BacklogRecoveryBanner(
+    dueCount: Int,
+    backlogModeEnabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = SkyContainer.copy(alpha = 0.8f),
+        border = BorderStroke(1.dp, Sky400.copy(alpha = 0.5f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("backlog_recovery_banner")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Spa,
+                contentDescription = null,
+                tint = Emerald400,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Режим розгрібання завалу (0 нових карток)",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "Накопичилось $dueCount повторень — без стресу, спокійно розберемо по кілька карток за вечір.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary
+                )
+            }
+            Switch(
+                checked = backlogModeEnabled,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = OnSky,
+                    checkedTrackColor = Emerald400,
+                    uncheckedThumbColor = TextSecondary,
+                    uncheckedTrackColor = Slate700
+                ),
+                modifier = Modifier.testTag("backlog_recovery_switch")
+            )
         }
     }
 }
@@ -311,24 +396,66 @@ private fun EnergyModePill(
     }
 }
 
+private data class StepSpec(
+    val stepId: Int,
+    val shortLabel: String
+)
+
 @Composable
 private fun LessonCardContainer(
     lesson: Lesson,
+    progress: LessonProgress?,
     energyMode: EnergyMode,
     isDueReview: Boolean,
     cardStep: Int,
     selectedOptionId: String?,
     checkedRedFlags: Set<String>,
+    intervalPreviews: Map<FsrsRating, Int>,
+    bossAuditRewardClaimed: Boolean,
     onSetCardStep: (Int) -> Unit,
     onSelectOption: (String) -> Unit,
-    onCompleteLesson: (Boolean) -> Unit,
+    onRateLesson: (FsrsRating, Boolean?) -> Unit,
+    onClaimBossAuditReward: () -> Unit,
     onCopyCode: (String) -> Unit,
     onCopyPrompt: (String) -> Unit,
     onToggleRedFlag: (String) -> Unit
 ) {
     val isFatigue = energyMode == EnergyMode.FATIGUE
-    val totalSteps = if (isFatigue) 2 else 3
-    val safeStep = cardStep.coerceIn(1, totalSteps)
+    val isLeech = progress?.isLeech == true
+    val isBlindTestEligible = (progress?.reps ?: 0) >= 3 && lesson.freeRecall != null
+
+    // When a card is a leech, force Step 1 (ELI5) before the user can proceed or retry.
+    var leechStep1Acknowledged by remember(lesson.id) { mutableStateOf(false) }
+    val leechLockedOnStep1 = isLeech && !leechStep1Acknowledged
+
+    LaunchedEffect(lesson.id, leechLockedOnStep1) {
+        if (leechLockedOnStep1 && cardStep != 1) {
+            onSetCardStep(1)
+        }
+    }
+
+    val visibleSteps = remember(isFatigue) {
+        if (isFatigue) {
+            listOf(
+                StepSpec(1, "1 · Простими"),
+                StepSpec(3, "2 · ШІ-пастка"),
+                StepSpec(4, "3 · Практика")
+            )
+        } else {
+            listOf(
+                StepSpec(1, "1 · Простими"),
+                StepSpec(2, "2 · Кейс UA"),
+                StepSpec(3, "3 · ШІ"),
+                StepSpec(4, "4 · Гра")
+            )
+        }
+    }
+
+    val effectiveStep = when {
+        leechLockedOnStep1 -> 1
+        isFatigue && cardStep == 2 -> 3
+        else -> cardStep.coerceIn(1, 4)
+    }
 
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -370,7 +497,7 @@ private fun LessonCardContainer(
                         color = if (isDueReview) AmberContainer else EmeraldContainer
                     ) {
                         Text(
-                            text = if (isDueReview) "Повторення" else "Хвиля ${lesson.wave}",
+                            text = if (isDueReview) "FSRS Повторення" else "Хвиля ${lesson.wave}",
                             style = MaterialTheme.typography.labelMedium,
                             color = if (isDueReview) Amber400 else Emerald400,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -396,6 +523,45 @@ private fun LessonCardContainer(
                 }
             }
 
+            // Warm Leech Banner ("Ремонт розуміння")
+            if (isLeech) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = AmberContainer.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, Amber400.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("leech_repair_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Build,
+                            contentDescription = "Ремонт розуміння",
+                            tint = Amber400,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(18.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = "Ремонт розуміння",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Amber400
+                            )
+                            Text(
+                                text = "Ця картка вже ${progress?.lapses ?: 4} рази збивала з пантелику — це нормально! Почнемо спокійно з простої аналогії (Крок 1).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextPrimary
+                            )
+                        }
+                    }
+                }
+            }
+
             // Title
             Text(
                 text = lesson.title,
@@ -403,98 +569,104 @@ private fun LessonCardContainer(
                 color = TextPrimary
             )
 
-            // Step Progress Pills
-            val stepLabels = if (isFatigue) {
-                listOf("1 · Суть і ШІ", "2 · Перевірка")
+            // If reps >= 3 and free_recall != null (and not forced on Leech Step 1), show 3 AM Blind Test directly!
+            if (isBlindTestEligible && !leechLockedOnStep1) {
+                FreeRecallBlindTestView(
+                    lessonId = lesson.id,
+                    freeRecall = lesson.freeRecall!!,
+                    intervalPreviews = intervalPreviews,
+                    onRate = { rating, correct -> onRateLesson(rating, correct) }
+                )
             } else {
-                listOf("1 · Суть", "2 · Аудит ШІ", "3 · Перевірка")
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                stepLabels.forEachIndexed { idx, stepLabel ->
-                    val stepNumber = idx + 1
-                    val isActive = safeStep == stepNumber
-                    val isPassed = safeStep > stepNumber
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = when {
-                            isActive -> SkyContainer
-                            isPassed -> EmeraldContainer.copy(alpha = 0.7f)
-                            else -> Slate850
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            when {
-                                isActive -> Sky400
-                                isPassed -> Emerald500.copy(alpha = 0.5f)
-                                else -> Slate700
-                            }
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onSetCardStep(stepNumber) }
-                            .testTag("card_step_pill_$stepNumber")
-                    ) {
-                        Text(
-                            text = stepLabel,
-                            style = MaterialTheme.typography.labelMedium,
+                // 4-Step (or 3-Step in Fatigue) Progress Stepper
+                val activeStepIndex = visibleSteps.indexOfFirst { it.stepId == effectiveStep }.coerceAtLeast(0)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    visibleSteps.forEachIndexed { idx, spec ->
+                        val isActive = spec.stepId == effectiveStep
+                        val isPassed = idx < activeStepIndex
+                        val canTap = !leechLockedOnStep1 || spec.stepId == 1
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
                             color = when {
-                                isActive -> Sky300
-                                isPassed -> Emerald400
-                                else -> TextMuted
+                                isActive -> SkyContainer
+                                isPassed -> EmeraldContainer.copy(alpha = 0.7f)
+                                else -> Slate850
                             },
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
-                        )
+                            border = BorderStroke(
+                                1.dp,
+                                when {
+                                    isActive -> Sky400
+                                    isPassed -> Emerald500.copy(alpha = 0.5f)
+                                    else -> Slate700
+                                }
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = canTap) { onSetCardStep(spec.stepId) }
+                                .testTag("card_step_pill_${spec.stepId}")
+                        ) {
+                            Text(
+                                text = spec.shortLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = when {
+                                    isActive -> Sky300
+                                    isPassed -> Emerald400
+                                    !canTap -> TextMuted.copy(alpha = 0.45f)
+                                    else -> TextMuted
+                                },
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)
+                            )
+                        }
                     }
                 }
-            }
 
-            // Animated Step Body
-            AnimatedContent(
-                targetState = Pair(lesson.id, safeStep),
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "lesson_step_content"
-            ) { (_, currentStep) ->
-                if (isFatigue) {
+                // Animated Step Content
+                AnimatedContent(
+                    targetState = Pair(lesson.id, effectiveStep),
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "lesson_v2_step_content"
+                ) { (_, currentStep) ->
                     when (currentStep) {
-                        1 -> FatigueStepOne(
+                        1 -> StepOneEli5(
                             lesson = lesson,
-                            checkedRedFlags = checkedRedFlags,
-                            onCopyPrompt = onCopyPrompt,
-                            onNext = { onSetCardStep(2) }
+                            isFatigue = isFatigue,
+                            isLeechLocked = leechLockedOnStep1,
+                            onNext = {
+                                if (leechLockedOnStep1) {
+                                    leechStep1Acknowledged = true
+                                }
+                                onSetCardStep(if (isFatigue) 3 else 2)
+                            }
                         )
-                        else -> ScenarioStep(
+                        2 -> StepTwoUkrainianCase(
                             lesson = lesson,
-                            selectedOptionId = selectedOptionId,
-                            onSelectOption = onSelectOption,
-                            onCompleteLesson = onCompleteLesson
-                        )
-                    }
-                } else {
-                    when (currentStep) {
-                        1 -> StandardStepOne(
-                            lesson = lesson,
-                            onCopyCode = onCopyCode,
-                            onNext = { onSetCardStep(2) }
-                        )
-                        2 -> StandardStepTwo(
-                            lesson = lesson,
-                            checkedRedFlags = checkedRedFlags,
-                            onToggleRedFlag = onToggleRedFlag,
-                            onCopyPrompt = onCopyPrompt,
                             onNext = { onSetCardStep(3) }
                         )
-                        else -> ScenarioStep(
+                        3 -> StepThreeAiAudit(
+                            lesson = lesson,
+                            isFatigue = isFatigue,
+                            checkedRedFlags = checkedRedFlags,
+                            onToggleRedFlag = onToggleRedFlag,
+                            onCopyCode = onCopyCode,
+                            onCopyPrompt = onCopyPrompt,
+                            onNext = { onSetCardStep(4) }
+                        )
+                        else -> StepFourMiniGame(
                             lesson = lesson,
                             selectedOptionId = selectedOptionId,
+                            intervalPreviews = intervalPreviews,
+                            bossAuditRewardClaimed = bossAuditRewardClaimed,
                             onSelectOption = onSelectOption,
-                            onCompleteLesson = onCompleteLesson
+                            onClaimBossAuditReward = onClaimBossAuditReward,
+                            onRate = onRateLesson
                         )
                     }
                 }
@@ -504,47 +676,104 @@ private fun LessonCardContainer(
 }
 
 @Composable
-private fun FatigueStepOne(
+private fun StepOneEli5(
     lesson: Lesson,
-    checkedRedFlags: Set<String>,
-    onCopyPrompt: (String) -> Unit,
+    isFatigue: Boolean,
+    isLeechLocked: Boolean,
     onNext: () -> Unit
 ) {
+    val eli5 = lesson.eli5
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // 1-Sentence TL;DR box
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = EmeraldContainer.copy(alpha = 0.65f),
-            border = BorderStroke(1.dp, Emerald500.copy(alpha = 0.45f)),
-            modifier = Modifier.fillMaxWidth()
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            Icon(
+                imageVector = Icons.Filled.Lightbulb,
+                contentDescription = null,
+                tint = Emerald400,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = "ЯК ДЛЯ 5-РІЧНОГО",
+                style = MaterialTheme.typography.labelSmall,
+                color = Emerald400,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        if (eli5 != null) {
+            Text(
+                text = eli5.analogyTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = TextPrimary
+            )
+            Text(
+                text = eli5.story,
+                style = MaterialTheme.typography.bodyLarge,
+                color = TextSecondary
+            )
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = EmeraldContainer.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, Emerald500.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("eli5_one_rule_card")
             ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = "ОДНЕ ПРАВИЛО ЗАМІСТЬ ЛЕКЦІЇ",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Emerald400,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = eli5.oneRule,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        } else {
+            // Safe fallback to TL;DR for v1 imported lessons without ELI5 block
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = EmeraldContainer.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, Emerald500.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("eli5_tldr_fallback")
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "СУТЬ В ОДНОМУ РЕЧЕННІ (TL;DR)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Emerald400,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = lesson.tldr,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = TextPrimary
+                    )
+                }
+            }
+            if (!isFatigue && lesson.plainExplanation.isNotBlank()) {
                 Text(
-                    text = "СУТЬ В ОДНОМУ РЕЧЕННІ (TL;DR)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Emerald400,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = lesson.tldr,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = TextPrimary
+                    text = lesson.plainExplanation,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
                 )
             }
         }
-
-        // Compact AI Agent Red Flag box
-        AiRedFlagCard(
-            lessonId = lesson.id,
-            audit = lesson.aiAgentAudit,
-            checkedFlags = checkedRedFlags,
-            onToggleFlag = null,
-            onCopyPrompt = onCopyPrompt,
-            compactMode = true
-        )
 
         Button(
             onClick = onNext,
@@ -557,10 +786,14 @@ private fun FatigueStepOne(
             modifier = Modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
-                .testTag("step_next_to_quiz")
+                .testTag("step_1_next_button")
         ) {
             Text(
-                text = "Швидка перевірка (1 питання)",
+                text = when {
+                    isLeechLocked -> "Суть зрозуміла — йдемо далі"
+                    isFatigue -> "Далі: де косячить ШІ"
+                    else -> "Далі: український кейс"
+                },
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -574,55 +807,140 @@ private fun FatigueStepOne(
 }
 
 @Composable
-private fun StandardStepOne(
+private fun StepTwoUkrainianCase(
     lesson: Lesson,
-    onCopyCode: (String) -> Unit,
     onNext: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Plain Explanation
         Text(
-            text = lesson.plainExplanation,
-            style = MaterialTheme.typography.bodyLarge,
-            color = TextPrimary
+            text = "УКРАЇНСЬКИЙ КЕЙС У ЦИФРАХ",
+            style = MaterialTheme.typography.labelSmall,
+            color = Sky300,
+            fontWeight = FontWeight.Bold
         )
 
-        // Concrete Numeric Example
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Slate850,
-            border = BorderStroke(1.dp, Sky400.copy(alpha = 0.35f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        if (lesson.plainExplanation.isNotBlank()) {
+            Text(
+                text = lesson.plainExplanation,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary
+            )
+        }
+
+        if (lesson.numericExample.isNotBlank()) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Slate850,
+                border = BorderStroke(1.dp, Sky400.copy(alpha = 0.38f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Calculate,
-                        contentDescription = null,
-                        tint = Sky400,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Calculate,
+                            contentDescription = null,
+                            tint = Sky400,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "ПРИКЛАД У ЦИФРАХ",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Sky300,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     Text(
-                        text = "ПРИКЛАД У ЦИФРАХ",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Sky300,
-                        fontWeight = FontWeight.Bold
+                        text = lesson.numericExample,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextPrimary
                     )
                 }
-                Text(
-                    text = lesson.numericExample,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
-                )
             }
         }
 
+        if (!lesson.uaContextNote.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = SkyContainer.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, Sky400.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ua_context_note_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Public,
+                            contentDescription = null,
+                            tint = Sky400,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "РЕАЛІЇ УКРАЇНСЬКОГО БІЗНЕСУ",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Sky300,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = lesson.uaContextNote,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextPrimary
+                    )
+                }
+            }
+        }
+
+        Button(
+            onClick = onNext,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Sky400,
+                contentColor = OnSky
+            ),
+            shape = RoundedCornerShape(14.dp),
+            contentPadding = PaddingValues(vertical = 14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .testTag("step_2_next_button")
+        ) {
+            Text(
+                text = "Далі: де косячить ШІ",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepThreeAiAudit(
+    lesson: Lesson,
+    isFatigue: Boolean,
+    checkedRedFlags: Set<String>,
+    onToggleRedFlag: (String) -> Unit,
+    onCopyCode: (String) -> Unit,
+    onCopyPrompt: (String) -> Unit,
+    onNext: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (!lesson.codeSnippet.isNullOrBlank()) {
             CodeSnippetBox(
                 code = lesson.codeSnippet,
@@ -631,49 +949,13 @@ private fun StandardStepOne(
             )
         }
 
-        Button(
-            onClick = onNext,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Sky400,
-                contentColor = OnSky
-            ),
-            shape = RoundedCornerShape(14.dp),
-            contentPadding = PaddingValues(vertical = 14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .minimumInteractiveComponentSize()
-                .testTag("step_next_to_audit")
-        ) {
-            Text(
-                text = "Далі: де часто лажає ШІ",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun StandardStepTwo(
-    lesson: Lesson,
-    checkedRedFlags: Set<String>,
-    onToggleRedFlag: (String) -> Unit,
-    onCopyPrompt: (String) -> Unit,
-    onNext: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         AiRedFlagCard(
             lessonId = lesson.id,
             audit = lesson.aiAgentAudit,
             checkedFlags = checkedRedFlags,
             onToggleFlag = onToggleRedFlag,
             onCopyPrompt = onCopyPrompt,
-            compactMode = false
+            compactMode = isFatigue
         )
 
         Button(
@@ -687,10 +969,14 @@ private fun StandardStepTwo(
             modifier = Modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
-                .testTag("step_next_to_quiz")
+                .testTag("step_3_next_button")
         ) {
             Text(
-                text = "Далі: практичне питання",
+                text = when (lesson.exerciseType) {
+                    ExerciseTypes.BUG_HUNTER -> "Далі: зловити баг"
+                    ExerciseTypes.BOSS_AUDIT -> "Далі: Boss-аудит (+150 XP)"
+                    else -> "Далі: практичне питання"
+                },
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -704,186 +990,41 @@ private fun StandardStepTwo(
 }
 
 @Composable
-private fun ScenarioStep(
+private fun StepFourMiniGame(
     lesson: Lesson,
     selectedOptionId: String?,
+    intervalPreviews: Map<FsrsRating, Int>,
+    bossAuditRewardClaimed: Boolean,
     onSelectOption: (String) -> Unit,
-    onCompleteLesson: (remembered: Boolean) -> Unit
+    onClaimBossAuditReward: () -> Unit,
+    onRate: (FsrsRating, Boolean?) -> Unit
 ) {
-    val question = lesson.scenarioQuestion
-    val selectedOption = question.options.firstOrNull { it.id == selectedOptionId }
-    val hasAnswered = selectedOption != null
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = "РОБОЧА СИТУАЦІЯ",
-            style = MaterialTheme.typography.labelSmall,
-            color = Sky300,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = question.prompt,
-            style = MaterialTheme.typography.bodyLarge,
-            color = TextPrimary
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            question.options.forEach { option ->
-                ScenarioOptionCard(
-                    option = option,
-                    isSelected = option.id == selectedOptionId,
-                    revealResult = hasAnswered,
-                    onClick = { onSelectOption(option.id) }
-                )
-            }
+    when {
+        lesson.exerciseType == ExerciseTypes.BUG_HUNTER && lesson.bugHunterChallenge != null -> {
+            BugHunterExerciseView(
+                lessonId = lesson.id,
+                challenge = lesson.bugHunterChallenge,
+                intervalPreviews = intervalPreviews,
+                onRate = { rating, correct -> onRate(rating, correct) }
+            )
         }
-
-        AnimatedVisibility(visible = selectedOption != null) {
-            if (selectedOption != null) {
-                val isCorrect = selectedOption.isCorrect
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isCorrect) EmeraldContainer else RoseContainer,
-                    border = BorderStroke(
-                        1.dp,
-                        if (isCorrect) Emerald500.copy(alpha = 0.7f) else Rose400.copy(alpha = 0.7f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("scenario_feedback_box")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isCorrect) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
-                                contentDescription = null,
-                                tint = if (isCorrect) Emerald400 else Rose400,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = if (isCorrect) "Правильно!" else "Є підводний камінь",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (isCorrect) Emerald400 else Rose400
-                            )
-                        }
-                        Text(
-                            text = selectedOption.feedback,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextPrimary
-                        )
-                    }
-                }
-            }
+        lesson.exerciseType == ExerciseTypes.BOSS_AUDIT && lesson.bossAuditChallenge != null -> {
+            BossAuditExerciseView(
+                lessonId = lesson.id,
+                challenge = lesson.bossAuditChallenge,
+                rewardAlreadyClaimed = bossAuditRewardClaimed,
+                intervalPreviews = intervalPreviews,
+                onAllSabotagesFound = onClaimBossAuditReward,
+                onRate = { rating, correct -> onRate(rating, correct) }
+            )
         }
-
-        AnimatedVisibility(visible = hasAnswered) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = { onCompleteLesson(true) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Emerald500,
-                        contentColor = OnEmerald
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(vertical = 14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("action_remembered_button")
-                ) {
-                    Text(
-                        text = "Запам'ятав (далі)",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = { onCompleteLesson(false) },
-                    border = BorderStroke(1.dp, Amber400.copy(alpha = 0.65f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Amber400
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    contentPadding = PaddingValues(vertical = 13.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("action_confused_button")
-                ) {
-                    Text(
-                        text = "Плутаюсь (повторити завтра)",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScenarioOptionCard(
-    option: ScenarioOption,
-    isSelected: Boolean,
-    revealResult: Boolean,
-    onClick: () -> Unit
-) {
-    val containerColor = when {
-        revealResult && option.isCorrect -> EmeraldContainer.copy(alpha = 0.8f)
-        revealResult && isSelected && !option.isCorrect -> RoseContainer.copy(alpha = 0.85f)
-        isSelected -> SkyContainer
-        else -> Slate850
-    }
-    val borderColor = when {
-        revealResult && option.isCorrect -> Emerald500
-        revealResult && isSelected && !option.isCorrect -> Rose400
-        isSelected -> Sky400
-        else -> Slate700
-    }
-
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .testTag("scenario_option_${option.id}")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = Slate750
-            ) {
-                Text(
-                    text = option.id.uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (revealResult && option.isCorrect) Emerald400 else TextPrimary,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                )
-            }
-            Text(
-                text = option.text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextPrimary,
-                modifier = Modifier.weight(1f)
+        else -> {
+            ScenarioChoiceExerciseView(
+                question = lesson.scenarioQuestion,
+                selectedOptionId = selectedOptionId,
+                intervalPreviews = intervalPreviews,
+                onSelectOption = onSelectOption,
+                onRate = { rating, correct -> onRate(rating, correct) }
             )
         }
     }
@@ -893,6 +1034,8 @@ private fun ScenarioOptionCard(
 private fun EveningCompleteState(
     completedToday: Int,
     isFatigueMode: Boolean,
+    isNewCardCapReached: Boolean,
+    dailyNewLimit: Int,
     onReviewAgain: () -> Unit,
     onOpenLibrary: () -> Unit
 ) {
@@ -937,17 +1080,17 @@ private fun EveningCompleteState(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = if (isFatigueMode) {
-                        "Усі легкі картки на сьогодні пройдено!"
-                    } else {
-                        "На сьогодні все — мозок вільний!"
+                    text = when {
+                        isNewCardCapReached -> "Денний ліміт нових карток ($dailyNewLimit) виконано!"
+                        isFatigueMode -> "Усі легкі картки на сьогодні пройдено!"
+                        else -> "На сьогодні все — мозок вільний!"
                     },
                     style = MaterialTheme.typography.headlineSmall,
                     color = TextPrimary
                 )
                 Text(
                     text = if (completedToday > 0) {
-                        "Сьогодні пройдено карток: $completedToday. Краще зупинитися вчасно, ніж вигоріти — завтра черга повторень оновиться автоматично."
+                        "Сьогодні пройдено карток: $completedToday. Краще зупинитися вчасно, ніж вигоріти — FSRS автоматично підготує наступну чергу повторень."
                     } else {
                         "Усі доступні уроки вже заплановані на наступні повторення. Можеш переключити режим або імпортувати нові уроки у базі."
                     },

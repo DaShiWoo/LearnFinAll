@@ -1,6 +1,13 @@
 package com.example.data.seed
 
 import com.example.data.model.AiAgentAudit
+import com.example.data.model.BossAuditChallenge
+import com.example.data.model.BossAuditItem
+import com.example.data.model.BugHunterChallenge
+import com.example.data.model.BugHunterLine
+import com.example.data.model.Eli5Block
+import com.example.data.model.ExerciseTypes
+import com.example.data.model.FreeRecallChallenge
 import com.example.data.model.Lesson
 import com.example.data.model.ScenarioOption
 import com.example.data.model.ScenarioQuestion
@@ -69,6 +76,36 @@ LEFT JOIN payments_agg p
                         feedback = "INNER JOIN теж множить рядки при кількох оплатах, ще й додатково викине всі неоплачені накладні."
                     )
                 )
+            ),
+            eli5 = Eli5Block(
+                analogyTitle = "Чек і два платежі карткою",
+                story = "Уяви, що друг купив у тебе піцу за 500 грн, але скинув на карту двома переказами: 300 грн і 200 грн. Якщо ти доклеїш до кожного переказу копію чека на 500 грн і потім складеш усі чеки в папці — вийде, ніби ти продав піци на 1 000 грн.",
+                oneRule = "Перед JOIN двох таблиць з цифрами завжди зводь праву таблицю до 1 рядка на ключ (GROUP BY у CTE)."
+            ),
+            uaContextNote = "У типових вигрузках із 1С / BAS одна видаткова накладна майже завжди закривається 2–3 банківськими виписками або частковим заліком авансу. Завжди звіряй контрольний SUM(amount) до і після JOIN.",
+            xpReward = 30,
+            exerciseType = ExerciseTypes.BUG_HUNTER,
+            bugHunterChallenge = BugHunterChallenge(
+                instruction = "Тапни по рядку SQL-запиту, який тихо подвоює суму накладних у фінзвіті:",
+                lines = listOf(
+                    BugHunterLine(1, "SELECT o.client_id,", false),
+                    BugHunterLine(2, "       SUM(o.invoice_amount) AS revenue,", false),
+                    BugHunterLine(3, "       SUM(p.paid_amount) AS cash_in", false),
+                    BugHunterLine(4, "FROM dbo.Invoices o", false),
+                    BugHunterLine(5, "LEFT JOIN dbo.BankPayments p ON o.invoice_id = p.invoice_id", true),
+                    BugHunterLine(6, "GROUP BY o.client_id;", false)
+                ),
+                fixExplanation = "Рядок 5 з'єднує таблицю накладних напряму з банківськими оплатами (1-до-багатьох). Через це SUM(o.invoice_amount) рахується стільки разів, скільки платежів зайшло по накладній. Виправлення: спершу агрегуй BankPayments по invoice_id у CTE."
+            ),
+            freeRecall = FreeRecallChallenge(
+                question = "Чому прямий LEFT JOIN таблиці накладних із таблицею оплат завищує виручку, і як правильно виправити запит?",
+                idealAnswer = "При часткових оплатах на одну накладну припадає кілька рядків справа, тому рядок накладної дублюється (fan-out) і SUM() рахує її суму кілька разів. Потрібно спершу згрупувати оплати по invoice_id у CTE (GROUP BY), а вже потім робити LEFT JOIN і звірити COUNT/SUM.",
+                keyPoints = listOf(
+                    "Згадав множення рядків (fan-out) через 1-до-багатьох",
+                    "Пояснив, що DISTINCT не вирішує проблему",
+                    "Запропонував попередню агрегацію у CTE з GROUP BY по ключу",
+                    "Згадав контрольну звірку SUM до і після JOIN"
+                )
             )
         ),
         Lesson(
@@ -117,6 +154,54 @@ LEFT JOIN payments_agg p
                         isCorrect = false,
                         feedback = "Якби впала маржа, просів би сам прибуток у P&L, а за умовою він рекордний."
                     )
+                )
+            ),
+            eli5 = Eli5Block(
+                analogyTitle = "Зошит боргів проти гаманця",
+                story = "P&L — це твій зошит, де ти записав: «Віддав товар на 1000 грн, заробив +200 грн». А Cash Flow — це реальні купюри в гаманці. Якщо клієнт пообіцяв занести гроші через два місяці, зошит радіє, а гаманець порожній.",
+                oneRule = "Прибуток показує, чи вигідний бізнес; Cash Flow показує, чи виживе він до кінця місяця."
+            ),
+            uaContextNote = "В українському B2B відстрочка торгових мереж часто сягає 45–90 днів, а ПДВ за першою подією (відвантаження) і митні платежі за імпорт списуються живими грошима одразу.",
+            xpReward = 35,
+            exerciseType = ExerciseTypes.BOSS_AUDIT,
+            bossAuditChallenge = BossAuditChallenge(
+                reportTitle = "ШІ-звіт: «Вільний кеш за жовтень»",
+                reportedFigure = "+1 450 000 грн на рахунку",
+                items = listOf(
+                    BossAuditItem(
+                        id = "ba_1",
+                        label = "Виручка за актами відвантаження (відстрочка 60 днів) записана як +1 000 000 грн живих грошей",
+                        isSabotage = true,
+                        explanation = "Саботаж! Відвантаження у кредит потрапляє в P&L та дебіторку, а не в надходження Cash Flow."
+                    ),
+                    BossAuditItem(
+                        id = "ba_2",
+                        label = "Оплата постачальнику за товар (-650 000 грн) винесена у відтік операційного кешу",
+                        isSabotage = false,
+                        explanation = "Коректно: реальний платіж із рахунку справді зменшує операційний Cash Flow."
+                    ),
+                    BossAuditItem(
+                        id = "ba_3",
+                        label = "Закупівля серверів CAPEX (-400 000 грн) прибрана зі звіту Cash Flow, бо «вони амортизуються 5 років»",
+                        isSabotage = true,
+                        explanation = "Саботаж! Амортизація розтягується в P&L, але в Cash Flow усі 400 000 грн пішли з рахунку в день оплати."
+                    ),
+                    BossAuditItem(
+                        id = "ba_4",
+                        label = "Виплата зарплати та податків із ФОП (-150 000 грн) врахована як грошовий відтік",
+                        isSabotage = false,
+                        explanation = "Коректно: гроші фактично списалися з рахунку у жовтні."
+                    )
+                ),
+                trueFigureSummary = "Після прибирання 1 000k неоплаченої дебіторки та врахування 400k CAPEX реальний грошовий потік становить лише +50 000 грн замість намальованих +1 450 000 грн."
+            ),
+            freeRecall = FreeRecallChallenge(
+                question = "Власник питає: «У P&L ми заробили +1 млн грн, куди поділися гроші з рахунку?». Назви 3 головні статті, де вони могли осісти.",
+                idealAnswer = "Гроші могли осісти у: 1) зростанні дебіторської заборгованості (відвантажили з відстрочкою), 2) закупівлі запасів на склад, 3) CAPEX (купівля обладнання) або погашенні тіла кредиту та дивідендах.",
+                keyPoints = listOf(
+                    "Дебіторська заборгованість (клієнти ще не заплатили)",
+                    "Запаси товару/сировини на складі",
+                    "CAPEX або погашення тіла кредиту (не видно в P&L)"
                 )
             )
         ),
@@ -180,6 +265,23 @@ in
                         feedback = "Фоновий перегляд впливає лише на швидкість редактора Power Query, а не на підсумкові суми."
                     )
                 )
+            ),
+            eli5 = Eli5Block(
+                analogyTitle = "Ксерокс у папці клієнтів",
+                story = "Уяви список продажів і Excel-довідник менеджерів. Якщо в довіднику менеджер записав одного клієнта двічі (з пробілом і без), Power Query у момент Expand відксерить кожен продаж цього клієнта двічі — а ти в прев'ю на 1 000 рядків цього навіть не побачиш.",
+                oneRule = "Перед будь-яким Merge у Power Query роби Trim + Upper + Remove Duplicates (Table.Distinct) у довіднику."
+            ),
+            uaContextNote = "У ручних Excel-мапінгах (ЄДРПОУ, артикули, довідники ЦФВ) часто гуляють зайві пробіли та кирилиця замість латиниці ('А'/'A', 'С'/'C'). Нормалізуй ключі до Merge!",
+            xpReward = 25,
+            exerciseType = ExerciseTypes.SCENARIO_CHOICE,
+            freeRecall = FreeRecallChallenge(
+                question = "Які 3 захисні кроки треба зробити в Power Query перед Merge із ручним Excel-довідником?",
+                idealAnswer = "1) Очистити й уніфікувати ключ (Text.Trim + Text.Upper), 2) видалити дублікати по ключу в довіднику (Table.Distinct), 3) звірити кількість рядків (Table.RowCount) до і після Expand.",
+                keyPoints = listOf(
+                    "Очищення ключа (Trim / Upper)",
+                    "Дедуплікація правої таблиці (Table.Distinct)",
+                    "Звірка кількості рядків до і після Expand"
+                )
             )
         ),
         Lesson(
@@ -238,6 +340,23 @@ DIVIDE(
                         feedback = "Двонапрямна фільтрація створює конфлікти фільтрів і гальмує звіт, не вирішуючи проблему різної гранулярності."
                     )
                 )
+            ),
+            eli5 = Eli5Block(
+                analogyTitle = "Пульт від двох телевізорів",
+                story = "Спільний довідник (Dim_Date, Dim_Brand) — це один пульт, яким ти одночасно перемикаєш два екрани: «Факт» і «План». Не треба скручувати дротами самі телевізори між собою — керуй обома зверху вниз із довідників.",
+                oneRule = "Факти ніколи не з'єднуються напряму; довідники фільтрують факти строго в один бік (1 → *)."
+            ),
+            uaContextNote = "У корпоративному бюджетуванні план часто ведуть в Excel по місяцях і ЦФВ, а факт падає щодня з ERP. Спільні Dim_Date та Dim_CostCenter вирішують це без єдиного зв'язку Many-to-Many.",
+            xpReward = 30,
+            exerciseType = ExerciseTypes.SCENARIO_CHOICE,
+            freeRecall = FreeRecallChallenge(
+                question = "Як у Power BI зв'язати щоденний Fact_Sales та помісячний Fact_Budget без зв'язку Many-to-Many і двонапрямних фільтрів?",
+                idealAnswer = "Створити спільні довідники (Dim_Date, Dim_Brand/Dim_Product) і провести однонапрямні зв'язки 1 → * від кожного довідника до обох таблиць фактів, а на графіку використовувати поля з довідників.",
+                keyPoints = listOf(
+                    "Спільний Dim_Date та спільні довідники категорій/брендів",
+                    "Однонапрямні зв'язки 1 → * до обох фактів",
+                    "Жодних прямих зв'язків між таблицями фактів"
+                )
             )
         ),
         Lesson(
@@ -291,6 +410,23 @@ DIVIDE(
                         feedback = "Перевіримо в цифрах: було 100 шт × 30 грн = 3 000 грн. Стало 125 шт × 20 грн = 2 500 грн (мінус 500 грн прибутку)."
                     )
                 )
+            ),
+            eli5 = Eli5Block(
+                analogyTitle = "Пиріг, де тісто не дешевшає",
+                story = "Собівартість — це 600 грн, які ти вже віддав постачальнику. Твоя частка зверху — 400 грн. Коли клієнт просить знижку 200 грн, постачальник свою частку не зменшить — ти ріжеш усі 200 грн прямо зі свого шматка, втрачаючи половину прибутку.",
+                oneRule = "Маржа завжди ділиться на ціну продажу, а необхідний ріст обсягу = Знижка / (Маржа − Знижка)."
+            ),
+            uaContextNote = "У ритейлі та дистрибуції України завжди очищай ціну продажу від 20% ПДВ та ретробонусів мереж (маркетингові договори 5–15%), інакше реальна чиста маржа виявиться нижчою за знижку.",
+            xpReward = 25,
+            exerciseType = ExerciseTypes.SCENARIO_CHOICE,
+            freeRecall = FreeRecallChallenge(
+                question = "У чому різниця формул маржі й націнки, і як швидко порахувати потрібний ріст продажів у штуках для компенсації знижки?",
+                idealAnswer = "Маржа = (Ціна − Собівартість) / Ціна, Націнка = (Ціна − Собівартість) / Собівартість. Необхідний ріст обсягу = Знижка / (Поточна маржа − Знижка).",
+                keyPoints = listOf(
+                    "Маржа ділиться на чисту виручку (без ПДВ)",
+                    "Націнка ділиться на собівартість",
+                    "Формула компенсації знижки: Знижка / (Маржа − Знижка)"
+                )
             )
         )
     )
@@ -306,9 +442,17 @@ DIVIDE(
     "cognitive_load": 1,
     "prerequisites": ["pbi_004_star_schema"],
     "tags": ["DAX", "Power BI", "P&L"],
+    "xp_reward": 30,
+    "exercise_type": "scenario_choice",
     "tldr": "Завжди використовуй DIVIDE(a, b, 0) замість a / b — інакше ділення на нуль поламає картки й графіки значенням Infinity.",
     "plain_explanation": "Коли у новому регіоні ще немає продажів, знаменник дорівнює 0. Звичайний оператор '/' повертає Infinity, який спотворює візуали та експорт в Excel. Функція DIVIDE безпечно обробляє нулі та порожні значення (BLANK) і працює швидше за ручний IF.",
     "numeric_example": "План = 0 грн, Факт = 50 000 грн.\n• [Факт] / [План] -> Infinity (звіт виглядає зламаним).\n• DIVIDE([Факт], [План], BLANK()) -> чиста порожня клітинка.",
+    "ua_context_note": "Коли вивантажуєш таблицю Power BI в Excel для фіндиректора, навіть одна клітинка Infinity ламає формули SUM/AVERAGE на всьому аркуші.",
+    "eli5": {
+      "analogy_title": "Запобіжник у щитку",
+      "story": "Слеш '/' — це розетка без автомата: ділення на нуль вибиває весь звіт у Infinity. DIVIDE() — це запобіжник, який спокійно підставляє порожнє значення або 0.",
+      "one_rule": "У DAX ніколи не пиши '/', завжди використовуй DIVIDE(чисельник, знаменник, BLANK())."
+    },
     "code_snippet": "Маржа % = DIVIDE([Валовий прибуток], [Виручка], 0)",
     "code_language": "DAX",
     "ai_agent_audit": {

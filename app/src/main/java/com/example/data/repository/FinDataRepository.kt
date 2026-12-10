@@ -68,7 +68,7 @@ class FinDataRepository(
 
     suspend fun initializeIfNeeded() = withContext(Dispatchers.IO) {
         val seedEntities = SeedLessons.wave1Lessons.map { it.toEntity() }
-        lessonDao.insertSeedLessons(seedEntities)
+        lessonDao.upsertLessons(seedEntities)
         reconcileStreakForToday()
     }
 
@@ -247,6 +247,21 @@ class FinDataRepository(
         streakDao.upsertStreakState(
             current.copy(backlogModeEnabled = enabled)
         )
+    }
+
+    suspend fun claimBossAuditBonus(): Boolean = withContext(Dispatchers.IO) {
+        reconcileStreakForToday()
+        val today = currentEpochDay()
+        val current = streakDao.getStreakStateOnce() ?: defaultStreakEntity(today)
+        val newGrace = (current.graceDaysRemaining + 1).coerceAtMost(current.maxGraceDays)
+        val graceAdded = newGrace > current.graceDaysRemaining
+        streakDao.upsertStreakState(
+            current.copy(
+                totalXp = current.totalXp + 150,
+                graceDaysRemaining = newGrace
+            )
+        )
+        graceAdded
     }
 
     suspend fun importFromJson(rawJson: String): ImportResult = withContext(Dispatchers.IO) {
