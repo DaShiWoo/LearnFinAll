@@ -24,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.util.Calendar
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 class FinDataRepository(
@@ -112,8 +114,8 @@ class FinDataRepository(
         }
     }
 
-    suspend fun reconcileStreakForToday() = withContext(Dispatchers.IO) {
-        val today = currentEpochDay()
+    suspend fun reconcileStreakForToday(nowMillis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        val today = currentEpochDay(nowMillis)
         val existing = streakDao.getStreakStateOnce()
         if (existing == null) {
             streakDao.upsertStreakState(defaultStreakEntity(today))
@@ -144,6 +146,7 @@ class FinDataRepository(
                     if (missedDays <= existing.graceDaysRemaining) {
                         existing.copy(
                             graceDaysRemaining = (existing.graceDaysRemaining - missedDays).coerceAtLeast(0),
+                            lastActiveEpochDay = today - 1L,
                             completedTodayCount = 0,
                             newCardsCompletedToday = 0,
                             todayEpochDay = today,
@@ -179,7 +182,9 @@ class FinDataRepository(
             wave = lesson?.wave ?: 1,
             xpReward = lesson?.xpReward ?: 25,
             rating = rating,
-            answerCorrect = answerCorrect
+            answerCorrect = answerCorrect,
+            exerciseType = lesson?.exerciseType ?: ExerciseTypes.SCENARIO_CHOICE,
+            module = lesson?.module
         )
     }
 
@@ -188,10 +193,12 @@ class FinDataRepository(
         wave: Int,
         xpReward: Int,
         rating: FsrsRating,
-        answerCorrect: Boolean
+        answerCorrect: Boolean,
+        exerciseType: String = ExerciseTypes.SCENARIO_CHOICE,
+        module: String? = null,
+        nowMillis: Long = System.currentTimeMillis()
     ): Int = withContext(Dispatchers.IO) {
-        reconcileStreakForToday()
-        val now = System.currentTimeMillis()
+        reconcileStreakForToday(nowMillis)
         val existingEntity = progressDao.getProgressById(lessonId)
         val existingDomain = existingEntity?.toDomain()
         val wasNewCard = existingDomain == null ||
@@ -202,7 +209,7 @@ class FinDataRepository(
             current = existingDomain,
             rating = rating,
             wave = wave,
-            nowMillis = now
+            nowMillis = nowMillis
         )
 
         progressDao.upsertProgress(
@@ -211,7 +218,7 @@ class FinDataRepository(
                 status = outcome.status.name,
                 repetitions = outcome.reps,
                 intervalDays = outcome.intervalDays,
-                lastReviewedAt = now,
+                lastReviewedAt = nowMillis,
                 nextReviewAt = outcome.nextReviewAt,
                 lastAnswerCorrect = answerCorrect,
                 stability = outcome.stability,
@@ -219,11 +226,13 @@ class FinDataRepository(
                 reps = outcome.reps,
                 lapses = outcome.lapses,
                 fsrsState = outcome.fsrsState.name,
-                isLeech = outcome.isLeech
+                isLeech = outcome.isLeech,
+                bossRewardClaimed = existingEntity?.bossRewardClaimed ?: false
             )
         )
 
-        val baseXp = xpReward.coerceAtLeast(5)
+        val isBossAudit = exerciseType == ExerciseTypes.BOSS_AUDIT || xpReward >= 100
+        val baseXp = if (isBossAudit) 30 else xpReward.coerceAtLeast(5)
         val earnedXp = when (rating) {
             FsrsRating.AGAIN -> 5
             FsrsRating.HARD -> (baseXp * 0.8).toInt().coerceAtLeast(10)
@@ -231,7 +240,7 @@ class FinDataRepository(
             FsrsRating.EASY -> baseXp + 5
         }
 
-        val today = currentEpochDay()
+        val today = currentEpochDay(nowMillis)
         val currentStreakEntity = streakDao.getStreakStateOnce() ?: defaultStreakEntity(today)
 
         val alreadyActiveToday = currentStreakEntity.lastActiveEpochDay == today
@@ -257,7 +266,8 @@ class FinDataRepository(
                 newCardsCompletedToday = currentStreakEntity.newCardsCompletedToday + if (wasNewCard) 1 else 0,
                 totalXp = currentStreakEntity.totalXp + earnedXp,
                 todayEpochDay = today,
-                freezeUsedRecently = false
+                freezeUsedRecently = false,
+                lastCompletedModule = module ?: currentStreakEntity.lastCompletedModule
             )
         )
         earnedXp
@@ -276,7 +286,7 @@ class FinDataRepository(
         val today = currentEpochDay()
         val current = streakDao.getStreakStateOnce() ?: defaultStreakEntity(today)
         streakDao.upsertStreakState(
-            current.copy(dailyNewCardLimit = limit.coerceIn(0, 20))
+            current.copy(dailyNewCardLimit = limit.coerceIn(1, 5))
         )
     }
 
@@ -289,19 +299,36 @@ class FinDataRepository(
         )
     }
 
-    suspend fun claimBossAuditBonus(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun claimBossAuditBonus(lessonId: String): Boolean = withContext(Dispatchers.IO) {
         reconcileStreakForToday()
+        val existingProgress = progressDao.getProgressById(lessonId)
+        if (existingProgress?.bossRewardClaimed == true) {
+            return@withContext false
+        }
+
+        val updatedProgress = existingProgress?.copy(bossRewardClaimed = true)
+            ?: LessonProgressEntity(
+                lessonId = lessonId,
+                status = LessonStatus.NEW.name,
+                repetitions = 0,
+                intervalDays = 0,
+                lastReviewedAt = null,
+                nextReviewAt = null,
+                lastAnswerCorrect = null,
+                bossRewardClaimed = true
+            )
+        progressDao.upsertProgress(updatedProgress)
+
         val today = currentEpochDay()
         val current = streakDao.getStreakStateOnce() ?: defaultStreakEntity(today)
         val newGrace = (current.graceDaysRemaining + 1).coerceAtMost(current.maxGraceDays)
-        val graceAdded = newGrace > current.graceDaysRemaining
         streakDao.upsertStreakState(
             current.copy(
                 totalXp = current.totalXp + 150,
                 graceDaysRemaining = newGrace
             )
         )
-        graceAdded
+        true
     }
 
     suspend fun importFromJson(rawJson: String): ImportResult = withContext(Dispatchers.IO) {
@@ -427,7 +454,8 @@ class FinDataRepository(
         totalXp = 0,
         dailyNewCardLimit = 3,
         newCardsCompletedToday = 0,
-        backlogModeEnabled = false
+        backlogModeEnabled = false,
+        lastCompletedModule = null
     )
 
     private fun Lesson.toEntity(): LessonEntity = LessonEntity(
@@ -455,7 +483,8 @@ class FinDataRepository(
         reps = maxOf(reps, repetitions),
         lapses = lapses,
         fsrsState = runCatching { FsrsCardState.valueOf(fsrsState) }.getOrDefault(FsrsCardState.NEW),
-        isLeech = isLeech || lapses >= FsrsScheduler.LEECH_LAPSE_THRESHOLD
+        isLeech = isLeech,
+        bossRewardClaimed = bossRewardClaimed
     )
 
     private fun LessonProgress.toEntity(): LessonProgressEntity {
@@ -473,7 +502,8 @@ class FinDataRepository(
             reps = syncedReps,
             lapses = lapses,
             fsrsState = fsrsState.name,
-            isLeech = isLeech || lapses >= FsrsScheduler.LEECH_LAPSE_THRESHOLD
+            isLeech = isLeech,
+            bossRewardClaimed = bossRewardClaimed
         )
     }
 
@@ -490,7 +520,8 @@ class FinDataRepository(
         totalXp = totalXp,
         dailyNewCardLimit = dailyNewCardLimit,
         newCardsCompletedToday = newCardsCompletedToday,
-        backlogModeEnabled = backlogModeEnabled
+        backlogModeEnabled = backlogModeEnabled,
+        lastCompletedModule = lastCompletedModule
     )
 
     private fun StreakState.toEntity(): StreakStateEntity = StreakStateEntity(
@@ -505,13 +536,25 @@ class FinDataRepository(
         todayEpochDay = todayEpochDay,
         freezeUsedRecently = freezeUsedRecently,
         totalXp = totalXp,
-        dailyNewCardLimit = dailyNewCardLimit.coerceIn(0, 20),
+        dailyNewCardLimit = dailyNewCardLimit.coerceIn(1, 5),
         newCardsCompletedToday = newCardsCompletedToday.coerceAtLeast(0),
-        backlogModeEnabled = backlogModeEnabled
+        backlogModeEnabled = backlogModeEnabled,
+        lastCompletedModule = lastCompletedModule
     )
 
-    private fun currentEpochDay(): Long {
-        return TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis())
+    internal fun currentEpochDay(nowMillis: Long = System.currentTimeMillis()): Long {
+        val shiftedLocal = Calendar.getInstance().apply {
+            timeInMillis = nowMillis - TimeUnit.HOURS.toMillis(4)
+        }
+        val utcMidnight = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(
+                shiftedLocal.get(Calendar.YEAR),
+                shiftedLocal.get(Calendar.MONTH),
+                shiftedLocal.get(Calendar.DAY_OF_MONTH)
+            )
+        }
+        return TimeUnit.MILLISECONDS.toDays(utcMidnight.timeInMillis)
     }
 
     companion object {

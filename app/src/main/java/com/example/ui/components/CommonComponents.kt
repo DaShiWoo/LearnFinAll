@@ -19,16 +19,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MilitaryTech
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -554,9 +557,11 @@ fun AiRedFlagCard(
 @Composable
 fun StreakFreezeDialog(
     streakState: StreakState,
+    onUpdateDailyNewCardLimit: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     val rankInfo = resolveRpgRank(streakState.totalXp)
+    val clampedLimit = streakState.dailyNewCardLimit.coerceIn(1, 5)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Slate800,
@@ -624,6 +629,71 @@ fun StreakFreezeDialog(
                             Column {
                                 Text("Заморозка", style = MaterialTheme.typography.labelSmall, color = TextMuted)
                                 Text("${streakState.graceDaysRemaining}/${streakState.maxGraceDays}", style = MaterialTheme.typography.titleMedium, color = Sky400)
+                            }
+                        }
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Slate850,
+                    border = BorderStroke(1.dp, Slate700),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Ліміт нових карток на день",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = "Від 1 до 5, щоб не перевантажувати вечір",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            IconButton(
+                                onClick = { onUpdateDailyNewCardLimit((clampedLimit - 1).coerceAtLeast(1)) },
+                                enabled = clampedLimit > 1,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("daily_new_limit_minus")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Remove,
+                                    contentDescription = "Зменшити ліміт нових карток",
+                                    tint = if (clampedLimit > 1) Sky400 else TextMuted
+                                )
+                            }
+                            Text(
+                                text = "$clampedLimit",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.testTag("daily_new_limit_value")
+                            )
+                            IconButton(
+                                onClick = { onUpdateDailyNewCardLimit((clampedLimit + 1).coerceAtMost(5)) },
+                                enabled = clampedLimit < 5,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("daily_new_limit_plus")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = "Збільшити ліміт нових карток",
+                                    tint = if (clampedLimit < 5) Sky400 else TextMuted
+                                )
                             }
                         }
                     }

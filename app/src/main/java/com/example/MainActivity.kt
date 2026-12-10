@@ -303,12 +303,12 @@ fun FinDataApp(
                                         showMessage(msg)
                                     },
                                     onClaimBossAuditReward = { lessonId ->
-                                        viewModel.claimBossAuditReward(lessonId) { graceAdded ->
+                                        viewModel.claimBossAuditReward(lessonId) { granted ->
                                             showMessage(
-                                                if (graceAdded) {
+                                                if (granted) {
                                                     "Boss-аудит пройдено! +150 XP та +1 Заморозка серії"
                                                 } else {
-                                                    "Boss-аудит пройдено! +150 XP (заморозка вже повна)"
+                                                    "Бонус за цього боса вже отримано раніше"
                                                 }
                                             )
                                         }
@@ -395,6 +395,7 @@ fun FinDataApp(
     if (uiState.showStreakDialog) {
         StreakFreezeDialog(
             streakState = uiState.streakState,
+            onUpdateDailyNewCardLimit = viewModel::setDailyNewCardLimit,
             onDismiss = { viewModel.setShowStreakDialog(false) }
         )
     }

@@ -69,9 +69,11 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.EnergyMode
 import com.example.data.model.ExerciseTypes
+import com.example.data.model.FsrsCardState
 import com.example.data.model.FsrsRating
 import com.example.data.model.Lesson
 import com.example.data.model.LessonProgress
+import com.example.data.model.LessonStatus
 import com.example.ui.FinDataUiState
 import com.example.ui.components.AiRedFlagCard
 import com.example.ui.components.BossAuditExerciseView
@@ -212,7 +214,8 @@ fun TodayScreen(
                         selectedOptionId = uiState.selectedOptionId,
                         checkedRedFlags = uiState.checkedRedFlags,
                         intervalPreviews = uiState.fsrsIntervalPreviews,
-                        bossAuditRewardClaimed = uiState.bossAuditRewardClaimedForLessonId == activeLesson.id,
+                        bossAuditRewardClaimed = (uiState.activeLessonProgress?.bossRewardClaimed == true) ||
+                            (uiState.bossAuditRewardClaimedForLessonId == activeLesson.id),
                         onSetCardStep = onSetCardStep,
                         onSelectOption = onSelectOption,
                         onRateLesson = onRateLesson,
@@ -422,7 +425,11 @@ private fun LessonCardContainer(
 ) {
     val isFatigue = energyMode == EnergyMode.FATIGUE
     val isLeech = progress?.isLeech == true
-    val isBlindTestEligible = (progress?.reps ?: 0) >= 3 && lesson.freeRecall != null
+    val isBlindTestEligible = (progress?.reps ?: 0) >= 3 &&
+        progress?.fsrsState == FsrsCardState.REVIEW &&
+        progress?.status == LessonStatus.MASTERED &&
+        (progress?.stability ?: 0.0) >= 4.0 &&
+        lesson.freeRecall != null
 
     // When a card is a leech, force Step 1 (ELI5) before the user can proceed or retry.
     var leechStep1Acknowledged by remember(lesson.id) { mutableStateOf(false) }

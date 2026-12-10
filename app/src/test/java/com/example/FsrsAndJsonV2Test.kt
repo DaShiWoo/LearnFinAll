@@ -6,6 +6,7 @@ import com.example.data.model.FsrsCardState
 import com.example.data.model.FsrsRating
 import com.example.data.model.Lesson
 import com.example.data.model.LessonProgress
+import com.example.data.seed.SeedLessons
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import org.junit.Assert.assertEquals
@@ -69,6 +70,36 @@ class FsrsAndJsonV2Test {
         }
         assertEquals(4, progress.lapses)
         assertEquals(FsrsCardState.RELEARNING, progress.fsrsState)
+
+        // HARD preserves isLeech
+        t += TimeUnit.DAYS.toMillis(1)
+        val hardRes = scheduler.schedule(progress, FsrsRating.HARD, wave = 1, nowMillis = t)
+        assertTrue(hardRes.isLeech)
+
+        // GOOD repairs and clears isLeech even though lapses remain 4
+        t += TimeUnit.DAYS.toMillis(1)
+        val goodRes = scheduler.schedule(progress, FsrsRating.GOOD, wave = 1, nowMillis = t)
+        assertFalse(goodRes.isLeech)
+        assertEquals(4, goodRes.lapses)
+
+        // EASY also clears isLeech
+        val easyRes = scheduler.schedule(progress, FsrsRating.EASY, wave = 1, nowMillis = t)
+        assertFalse(easyRes.isLeech)
+    }
+
+    @Test
+    fun `all 5 built-in wave1 seed lessons include eli5 and free_recall`() {
+        assertEquals(5, SeedLessons.wave1Lessons.size)
+        SeedLessons.wave1Lessons.forEach { lesson ->
+            assertNotNull("Missing eli5 for ${lesson.id}", lesson.eli5)
+            assertTrue(lesson.eli5!!.analogyTitle.isNotBlank())
+            assertTrue(lesson.eli5!!.story.isNotBlank())
+            assertTrue(lesson.eli5!!.oneRule.isNotBlank())
+            assertNotNull("Missing freeRecall for ${lesson.id}", lesson.freeRecall)
+            assertTrue(lesson.freeRecall!!.question.isNotBlank())
+            assertTrue(lesson.freeRecall!!.idealAnswer.isNotBlank())
+            assertTrue(lesson.freeRecall!!.keyPoints.isNotEmpty())
+        }
     }
 
     @Test

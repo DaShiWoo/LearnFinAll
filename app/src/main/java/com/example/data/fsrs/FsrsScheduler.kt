@@ -82,6 +82,11 @@ class FsrsScheduler(
             val initD = initDifficulty(rating)
             val newReps = (current?.reps ?: 0) + 1
             val existingLapses = current?.lapses ?: 0
+            val isLeech = when (rating) {
+                FsrsRating.GOOD, FsrsRating.EASY -> false
+                FsrsRating.HARD -> current?.isLeech == true
+                FsrsRating.AGAIN -> existingLapses >= LEECH_LAPSE_THRESHOLD
+            }
 
             val (nextState, nextStatus, intervalDays) = when (rating) {
                 FsrsRating.AGAIN -> Triple(
@@ -115,7 +120,7 @@ class FsrsScheduler(
                 status = nextStatus,
                 intervalDays = intervalDays,
                 nextReviewAt = nowMillis + TimeUnit.DAYS.toMillis(intervalDays.toLong()),
-                isLeech = existingLapses >= LEECH_LAPSE_THRESHOLD,
+                isLeech = isLeech,
                 retrievabilityAtReview = 1.0
             )
         }
@@ -138,7 +143,11 @@ class FsrsScheduler(
 
         val newReps = current.reps + 1
         val newLapses = if (rating == FsrsRating.AGAIN) current.lapses + 1 else current.lapses
-        val isLeech = newLapses >= LEECH_LAPSE_THRESHOLD
+        val isLeech = when (rating) {
+            FsrsRating.GOOD, FsrsRating.EASY -> false
+            FsrsRating.HARD -> current.isLeech
+            FsrsRating.AGAIN -> newLapses >= LEECH_LAPSE_THRESHOLD
+        }
 
         val nextState = when (rating) {
             FsrsRating.AGAIN -> FsrsCardState.RELEARNING

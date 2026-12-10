@@ -32,7 +32,8 @@ data class LessonProgressEntity(
     val reps: Int = 0,
     val lapses: Int = 0,
     val fsrsState: String = FsrsCardState.NEW.name,
-    val isLeech: Boolean = false
+    val isLeech: Boolean = false,
+    val bossRewardClaimed: Boolean = false
 )
 
 @Entity(tableName = "streak_state")
@@ -51,7 +52,8 @@ data class StreakStateEntity(
     val totalXp: Int = 0,
     val dailyNewCardLimit: Int = 3,
     val newCardsCompletedToday: Int = 0,
-    val backlogModeEnabled: Boolean = false
+    val backlogModeEnabled: Boolean = false,
+    val lastCompletedModule: String? = null
 )
 
 @Entity(tableName = "checked_red_flags")

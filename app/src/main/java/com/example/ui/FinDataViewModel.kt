@@ -136,7 +136,7 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
         val interleavedDueReviews = interleaveReviewsByModule(
             dueLessons = modeDueReviews,
             progressMap = progressMap,
-            lastCompletedModule = local.lastCompletedModule
+            lastCompletedModule = local.lastCompletedModule ?: streakState.lastCompletedModule
         )
 
         val pinnedLesson = local.pinnedLessonId?.let { id -> lessons.firstOrNull { it.id == id } }
@@ -310,7 +310,9 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
                 wave = lesson.wave,
                 xpReward = lesson.xpReward,
                 rating = rating,
-                answerCorrect = wasCorrect
+                answerCorrect = wasCorrect,
+                exerciseType = lesson.exerciseType,
+                module = lesson.module
             )
             interactionState.update {
                 it.copy(
@@ -324,12 +326,17 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun claimBossAuditReward(lessonId: String, onRewardGranted: (graceAdded: Boolean) -> Unit) {
-        if (interactionState.value.bossAuditRewardClaimedForLessonId == lessonId) return
+    fun claimBossAuditReward(lessonId: String, onRewardGranted: (granted: Boolean) -> Unit) {
+        if (interactionState.value.bossAuditRewardClaimedForLessonId == lessonId ||
+            uiState.value.progressMap[lessonId]?.bossRewardClaimed == true
+        ) {
+            onRewardGranted(false)
+            return
+        }
         interactionState.update { it.copy(bossAuditRewardClaimedForLessonId = lessonId) }
         viewModelScope.launch {
-            val graceAdded = repository.claimBossAuditBonus()
-            onRewardGranted(graceAdded)
+            val granted = repository.claimBossAuditBonus(lessonId)
+            onRewardGranted(granted)
         }
     }
 

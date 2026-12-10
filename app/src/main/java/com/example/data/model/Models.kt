@@ -140,7 +140,8 @@ data class LessonProgress(
     @Json(name = "reps") val reps: Int = 0,
     @Json(name = "lapses") val lapses: Int = 0,
     @Json(name = "fsrs_state") val fsrsState: FsrsCardState = FsrsCardState.NEW,
-    @Json(name = "is_leech") val isLeech: Boolean = false
+    @Json(name = "is_leech") val isLeech: Boolean = false,
+    @Json(name = "boss_reward_claimed") val bossRewardClaimed: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)
@@ -158,7 +159,8 @@ data class StreakState(
     @Json(name = "total_xp") val totalXp: Int = 0,
     @Json(name = "daily_new_card_limit") val dailyNewCardLimit: Int = 3,
     @Json(name = "new_cards_completed_today") val newCardsCompletedToday: Int = 0,
-    @Json(name = "backlog_mode_enabled") val backlogModeEnabled: Boolean = false
+    @Json(name = "backlog_mode_enabled") val backlogModeEnabled: Boolean = false,
+    @Json(name = "last_completed_module") val lastCompletedModule: String? = null
 )
 
 @JsonClass(generateAdapter = true)

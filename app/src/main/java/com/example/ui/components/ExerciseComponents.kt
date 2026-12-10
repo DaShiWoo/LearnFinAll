@@ -377,6 +377,7 @@ fun BossAuditExerciseView(
 ) {
     var selectedIds by remember(lessonId) { mutableStateOf(setOf<String>()) }
     var submitted by remember(lessonId) { mutableStateOf(false) }
+    var rewardClaimedDuringAttempt by remember(lessonId) { mutableStateOf(false) }
 
     val sabotageIds = remember(challenge) {
         challenge.items.filter { it.isSabotage }.map { it.id }.toSet()
@@ -398,7 +399,11 @@ fun BossAuditExerciseView(
                 modifier = Modifier.size(18.dp)
             )
             Text(
-                text = "BOSS-АУДИТ (+150 XP ТА +1 ЗАМОРОЗКА)",
+                text = if (rewardAlreadyClaimed && !rewardClaimedDuringAttempt) {
+                    "BOSS-АУДИТ (НАГОРОДУ ВЖЕ ОТРИМАНО)"
+                } else {
+                    "BOSS-АУДИТ (+150 XP ТА +1 ЗАМОРОЗКА)"
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = Rose400,
                 fontWeight = FontWeight.Bold
@@ -521,6 +526,7 @@ fun BossAuditExerciseView(
                 onClick = {
                     submitted = true
                     if (selectedIds == sabotageIds && !rewardAlreadyClaimed) {
+                        rewardClaimedDuringAttempt = true
                         onAllSabotagesFound()
                     }
                 },
@@ -558,10 +564,13 @@ fun BossAuditExerciseView(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = if (foundAllSabotagesCleanly) {
-                            "Ідеальний аудит! +150 XP та +1 Заморозка серії"
-                        } else {
-                            "Частину пасток пропущено — дивись розбір вище"
+                        text = when {
+                            foundAllSabotagesCleanly && rewardClaimedDuringAttempt ->
+                                "Ідеальний аудит! +150 XP та +1 Заморозка серії"
+                            foundAllSabotagesCleanly ->
+                                "Ідеальний аудит! (Бонус +150 XP за цього боса вже отримано раніше)"
+                            else ->
+                                "Частину пасток пропущено — дивись розбір вище"
                         },
                         style = MaterialTheme.typography.titleSmall,
                         color = if (foundAllSabotagesCleanly) Emerald400 else Amber400
