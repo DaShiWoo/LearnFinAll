@@ -165,4 +165,22 @@ class FsrsAndJsonV2Test {
         assertEquals("+600k грн", lesson.bossAuditChallenge?.trueFigureSummary)
         assertEquals(listOf("CTE", "GROUP BY"), lesson.freeRecall?.keyPoints)
     }
+
+    @Test
+    fun `bundled ua_lessons_v2 asset parses all 13 lessons cleanly`() {
+        val assetFile = java.io.File("src/main/assets/ua_lessons_v2.json")
+        assertTrue("Expected ua_lessons_v2.json asset to exist", assetFile.exists())
+        val rawJson = assetFile.readText(Charsets.UTF_8)
+        val listType = com.squareup.moshi.Types.newParameterizedType(List::class.java, Lesson::class.java)
+        val listAdapter = moshi.adapter<List<Lesson>>(listType).lenient()
+        val lessons = listAdapter.fromJson(rawJson)
+        assertNotNull(lessons)
+        assertEquals(13, lessons!!.size)
+        assertTrue(lessons.all { it.id.isNotBlank() && it.eli5 != null && it.freeRecall != null })
+        val boss = lessons.firstOrNull { it.id == "boss_w1_quarterly_audit" }
+        assertNotNull(boss)
+        assertEquals(ExerciseTypes.BOSS_AUDIT, boss!!.exerciseType)
+        assertEquals(150, boss.xpReward)
+        assertEquals(5, boss.bossAuditChallenge?.items?.size)
+    }
 }

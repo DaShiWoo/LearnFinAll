@@ -77,7 +77,10 @@ private data class PersistedSnapshot(
 
 class FinDataViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository = FinDataRepository(FinDataDatabase.getInstance(application))
+    private val repository = FinDataRepository(
+        database = FinDataDatabase.getInstance(application),
+        assetManager = application.assets
+    )
     private val interactionState = MutableStateFlow(LocalInteractionState())
     private val initialized = MutableStateFlow(false)
 

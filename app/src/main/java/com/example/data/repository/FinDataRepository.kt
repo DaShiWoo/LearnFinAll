@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import android.content.res.AssetManager
 import com.example.data.fsrs.FsrsScheduler
 import com.example.data.local.CheckedRedFlagEntity
 import com.example.data.local.FinDataDatabase
@@ -27,6 +28,7 @@ import java.util.concurrent.TimeUnit
 
 class FinDataRepository(
     private val database: FinDataDatabase,
+    private val assetManager: AssetManager? = null,
     private val fsrsScheduler: FsrsScheduler = FsrsScheduler()
 ) {
     private val lessonDao = database.lessonDao()
@@ -69,7 +71,45 @@ class FinDataRepository(
     suspend fun initializeIfNeeded() = withContext(Dispatchers.IO) {
         val seedEntities = SeedLessons.wave1Lessons.map { it.toEntity() }
         lessonDao.upsertLessons(seedEntities)
+        seedBundledAssetLessons()
         reconcileStreakForToday()
+    }
+
+    private suspend fun seedBundledAssetLessons() {
+        val assets = assetManager ?: return
+        val rawJson = runCatching {
+            assets.open(BUNDLED_UA_LESSONS_ASSET).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrNull() ?: return
+
+        val parsedLessons = runCatching {
+            lessonListAdapter.fromJson(rawJson)
+        }.getOrNull().orEmpty()
+
+        if (parsedLessons.isEmpty()) return
+
+        val existingIds = lessonDao.getAllLessonsOnce().mapTo(HashSet()) { it.id }
+        val newAssetEntities = parsedLessons
+            .filter { lesson ->
+                lesson.id.isNotBlank() &&
+                    lesson.title.isNotBlank() &&
+                    lesson.module.isNotBlank() &&
+                    lesson.tldr.isNotBlank() &&
+                    lesson.id !in existingIds
+            }
+            .mapIndexed { idx, lesson ->
+                lesson.copy(
+                    wave = lesson.wave.coerceIn(1, 3),
+                    cognitiveLoad = lesson.cognitiveLoad.coerceIn(1, 3),
+                    orderIndex = if (lesson.orderIndex == 0) 100 + idx else lesson.orderIndex,
+                    xpReward = lesson.xpReward.coerceAtLeast(5),
+                    exerciseType = lesson.exerciseType.ifBlank { ExerciseTypes.SCENARIO_CHOICE },
+                    isCustom = false
+                ).toEntity()
+            }
+
+        if (newAssetEntities.isNotEmpty()) {
+            lessonDao.insertSeedLessons(newAssetEntities)
+        }
     }
 
     suspend fun reconcileStreakForToday() = withContext(Dispatchers.IO) {
@@ -472,5 +512,9 @@ class FinDataRepository(
 
     private fun currentEpochDay(): Long {
         return TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis())
+    }
+
+    companion object {
+        const val BUNDLED_UA_LESSONS_ASSET = "ua_lessons_v2.json"
     }
 }
