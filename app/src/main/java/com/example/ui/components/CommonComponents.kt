@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Remove
@@ -122,6 +123,8 @@ fun resolveRpgRank(totalXp: Int): RpgRankInfo {
 fun FinDataTopHeader(
     streakState: StreakState,
     onStreakClick: () -> Unit,
+    onOpenLibraryClick: (() -> Unit)? = null,
+    isLibraryActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val goalReached = streakState.completedTodayCount >= streakState.dailyGoal
@@ -240,6 +243,33 @@ fun FinDataTopHeader(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (goalReached) Emerald400 else TextPrimary
                             )
+                        }
+                    }
+
+                    if (onOpenLibraryClick != null) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isLibraryActive) SkyContainer else Slate800,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isLibraryActive) Sky400 else Slate700
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(onClick = onOpenLibraryClick)
+                                .testTag("header_library_button")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.LibraryBooks,
+                                    contentDescription = "База уроків та JSON",
+                                    tint = if (isLibraryActive) Sky400 else TextSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }

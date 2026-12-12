@@ -77,6 +77,84 @@ data class ScenarioQuestion(
 )
 
 @JsonClass(generateAdapter = true)
+data class VisualToken(
+    @Json(name = "id") val id: String = "",
+    @Json(name = "text") val text: String = "",
+    @Json(name = "pos") val pos: Float = 0f,
+    @Json(name = "tone") val tone: String = "sky",
+    @Json(name = "status") val status: String = "active"
+)
+
+@JsonClass(generateAdapter = true)
+data class VisualLane(
+    @Json(name = "id") val id: String = "",
+    @Json(name = "title") val title: String = "",
+    @Json(name = "badge") val badge: String = "",
+    @Json(name = "state") val state: String = "neutral",
+    @Json(name = "tokens") val tokens: List<VisualToken> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class VisualGridRow(
+    @Json(name = "cells") val cells: List<String> = emptyList(),
+    @Json(name = "tone") val tone: String = "muted",
+    @Json(name = "tag") val tag: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class VisualPipeNode(
+    @Json(name = "id") val id: String = "",
+    @Json(name = "title") val title: String = "",
+    @Json(name = "badge") val badge: String = "",
+    @Json(name = "tone") val tone: String = "sky",
+    @Json(name = "edge_label") val edgeLabel: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class VisualBarItem(
+    @Json(name = "label") val label: String = "",
+    @Json(name = "value") val value: Float = 0f,
+    @Json(name = "max_value") val maxValue: Float = 1f,
+    @Json(name = "display") val display: String = "",
+    @Json(name = "tone") val tone: String = "sky",
+    @Json(name = "delta_tag") val deltaTag: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class VisualBucketItem(
+    @Json(name = "title") val title: String = "",
+    @Json(name = "amount") val amount: String = "",
+    @Json(name = "share") val share: Float = 0f,
+    @Json(name = "tone") val tone: String = "sky",
+    @Json(name = "tag") val tag: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class VisualStep(
+    @Json(name = "step_no") val stepNo: Int = 1,
+    @Json(name = "label") val label: String = "",
+    @Json(name = "caption") val caption: String = "",
+    @Json(name = "metric_badge") val metricBadge: String? = null,
+    @Json(name = "metric_tone") val metricTone: String? = null,
+    @Json(name = "lanes") val lanes: List<VisualLane> = emptyList(),
+    @Json(name = "columns") val columns: List<String> = emptyList(),
+    @Json(name = "rows") val rows: List<VisualGridRow> = emptyList(),
+    @Json(name = "nodes") val nodes: List<VisualPipeNode> = emptyList(),
+    @Json(name = "bars") val bars: List<VisualBarItem> = emptyList(),
+    @Json(name = "buckets") val buckets: List<VisualBucketItem> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class VisualSpec(
+    @Json(name = "schema_version") val schemaVersion: Int = 1,
+    @Json(name = "archetype") val archetype: String = "",
+    @Json(name = "title") val title: String = "",
+    @Json(name = "subtitle") val subtitle: String? = null,
+    @Json(name = "fatigue_default_step") val fatigueDefaultStep: Int = 0,
+    @Json(name = "steps") val steps: List<VisualStep> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
 data class Lesson(
     @Json(name = "id") val id: String,
     @Json(name = "title") val title: String,
@@ -102,7 +180,9 @@ data class Lesson(
     @Json(name = "exercise_type") val exerciseType: String = ExerciseTypes.SCENARIO_CHOICE,
     @Json(name = "bug_hunter_challenge") val bugHunterChallenge: BugHunterChallenge? = null,
     @Json(name = "boss_audit_challenge") val bossAuditChallenge: BossAuditChallenge? = null,
-    @Json(name = "free_recall") val freeRecall: FreeRecallChallenge? = null
+    @Json(name = "free_recall") val freeRecall: FreeRecallChallenge? = null,
+    // v2.2 optional micro-visualization spec stored inside payloadJson
+    @Json(name = "visual_spec") val visualSpec: VisualSpec? = null
 )
 
 enum class LessonStatus {
@@ -183,6 +263,8 @@ enum class EnergyMode {
 
 enum class AppTab {
     TODAY,
+    TRACKS,
+    MENTOR,
     AUDIT,
     LIBRARY,
     ARENA

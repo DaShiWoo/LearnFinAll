@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.data.model.FsrsCardState
 
@@ -59,4 +60,43 @@ data class StreakStateEntity(
 @Entity(tableName = "checked_red_flags")
 data class CheckedRedFlagEntity(
     @PrimaryKey val flagKey: String
+)
+
+@Entity(tableName = "track_exercise_progress")
+data class TrackExerciseProgressEntity(
+    @PrimaryKey val exerciseId: String,
+    val trackId: String,
+    val stage: String,
+    val completed: Boolean = false,
+    val attempts: Int = 0,
+    val hintsUsed: Int = 0,
+    val bestCode: String? = null,
+    val completedAt: Long? = null
+)
+
+@Entity(
+    tableName = "mentor_messages",
+    indices = [Index(value = ["sessionId"])]
+)
+data class MentorMessageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val sessionId: String,
+    val role: String, // "user" | "mentor"
+    val rawPrompt: String,
+    val structuredResponseJson: String? = null,
+    val verificationTier: String? = null,
+    val citationsJson: String? = null,
+    val sqlVerified: Boolean = false,
+    val savedLessonId: String? = null,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "verified_source_cache")
+data class VerifiedSourceCacheEntity(
+    @PrimaryKey val queryHash: String,
+    val normalizedQuery: String,
+    val answerJson: String,
+    val groundingMetadataJson: String? = null,
+    val fetchedAt: Long,
+    val expiresAt: Long
 )

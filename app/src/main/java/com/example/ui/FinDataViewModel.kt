@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.FinDataDatabase
+import com.example.data.local.TrackExerciseProgressEntity
 import com.example.data.model.AppTab
 import com.example.data.model.EnergyMode
 import com.example.data.model.FsrsRating
@@ -53,7 +54,9 @@ data class FinDataUiState(
     val lastImportResult: ImportResult? = null,
     val completedLabMissions: Set<String> = emptySet(),
     val blitzHighScore: Int = 0,
-    val activeLabId: String? = null
+    val activeLabId: String? = null,
+    val trackProgressMap: Map<String, TrackExerciseProgressEntity> = emptyMap(),
+    val pendingMentorPrompt: String? = null
 )
 
 private data class LocalInteractionState(
@@ -69,7 +72,8 @@ private data class LocalInteractionState(
     val showStreakDialog: Boolean = false,
     val showImportDialog: Boolean = false,
     val lastImportResult: ImportResult? = null,
-    val activeLabId: String? = null
+    val activeLabId: String? = null,
+    val pendingMentorPrompt: String? = null
 )
 
 private data class PersistedSnapshot(
@@ -117,8 +121,9 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
         persistedSnapshot,
         repository.completedLabMissionsFlow,
         repository.blitzHighScoreFlow,
+        repository.trackProgressMapFlow,
         interactionState
-    ) { persisted, completedLabMissions, blitzHighScore, local ->
+    ) { persisted, completedLabMissions, blitzHighScore, trackProgressMap, local ->
         val now = System.currentTimeMillis()
         val lessons = persisted.lessons
         val progressMap = persisted.progressMap
@@ -244,7 +249,9 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
             lastImportResult = local.lastImportResult,
             completedLabMissions = completedLabMissions,
             blitzHighScore = blitzHighScore,
-            activeLabId = local.activeLabId
+            activeLabId = local.activeLabId,
+            trackProgressMap = trackProgressMap,
+            pendingMentorPrompt = local.pendingMentorPrompt
         )
     }.stateIn(
         scope = viewModelScope,
@@ -289,6 +296,45 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateBlitzHighScore(score: Int): Boolean {
         return repository.saveBlitzHighScoreIfHigher(score)
+    }
+
+    fun recordTrackExerciseCompletion(
+        exerciseId: String,
+        trackId: String,
+        stage: String,
+        attempts: Int,
+        hintsUsed: Int,
+        bestCode: String?,
+        xpReward: Int,
+        onResult: (firstCompletion: Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            val firstCompletion = repository.recordTrackExerciseProgress(
+                exerciseId = exerciseId,
+                trackId = trackId,
+                stage = stage,
+                completed = true,
+                attempts = attempts,
+                hintsUsed = hintsUsed,
+                bestCode = bestCode,
+                xpReward = xpReward
+            )
+            onResult(firstCompletion)
+        }
+    }
+
+    fun askMentorWithFragment(codeFragment: String, contextTitle: String) {
+        val prefill = "Поясни простими словами і розбери можливі підводні камені в цьому фрагменті ($contextTitle):\n\n$codeFragment"
+        interactionState.update {
+            it.copy(
+                selectedTab = AppTab.MENTOR,
+                pendingMentorPrompt = prefill
+            )
+        }
+    }
+
+    fun consumePendingMentorPrompt() {
+        interactionState.update { it.copy(pendingMentorPrompt = null) }
     }
 
     fun selectEnergyMode(mode: EnergyMode) {

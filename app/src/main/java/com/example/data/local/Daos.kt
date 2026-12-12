@@ -77,3 +77,54 @@ interface CheckedRedFlagDao {
     @Query("DELETE FROM checked_red_flags WHERE flagKey = :flagKey")
     suspend fun deleteFlag(flagKey: String)
 }
+
+@Dao
+interface TrackExerciseProgressDao {
+    @Query("SELECT * FROM track_exercise_progress")
+    fun observeAllProgress(): Flow<List<TrackExerciseProgressEntity>>
+
+    @Query("SELECT * FROM track_exercise_progress")
+    suspend fun getAllProgressOnce(): List<TrackExerciseProgressEntity>
+
+    @Query("SELECT * FROM track_exercise_progress WHERE exerciseId = :exerciseId LIMIT 1")
+    suspend fun getById(exerciseId: String): TrackExerciseProgressEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProgress(entity: TrackExerciseProgressEntity)
+}
+
+@Dao
+interface MentorMessageDao {
+    @Query("SELECT * FROM mentor_messages ORDER BY createdAt ASC, id ASC")
+    fun observeAllMessages(): Flow<List<MentorMessageEntity>>
+
+    @Query("SELECT * FROM mentor_messages WHERE sessionId = :sessionId ORDER BY createdAt ASC, id ASC")
+    fun observeBySession(sessionId: String): Flow<List<MentorMessageEntity>>
+
+    @Query("SELECT * FROM mentor_messages WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): MentorMessageEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMessage(entity: MentorMessageEntity): Long
+
+    @Query("UPDATE mentor_messages SET savedLessonId = :lessonId WHERE id = :messageId")
+    suspend fun updateSavedLessonId(messageId: Long, lessonId: String)
+
+    @Query("DELETE FROM mentor_messages WHERE sessionId = :sessionId")
+    suspend fun clearSession(sessionId: String)
+
+    @Query("DELETE FROM mentor_messages")
+    suspend fun clearAll()
+}
+
+@Dao
+interface VerifiedSourceCacheDao {
+    @Query("SELECT * FROM verified_source_cache WHERE queryHash = :queryHash AND expiresAt > :nowMillis LIMIT 1")
+    suspend fun getValidByHash(queryHash: String, nowMillis: Long): VerifiedSourceCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCache(entity: VerifiedSourceCacheEntity)
+
+    @Query("DELETE FROM verified_source_cache WHERE expiresAt <= :nowMillis")
+    suspend fun deleteExpired(nowMillis: Long)
+}

@@ -475,4 +475,90 @@ class FsrsAndJsonV2Test {
         assertTrue(readme.contains("FSRS-6"))
         assertTrue(readme.contains("index.html"))
     }
+
+    @Test
+    fun `visual_spec v2_2 parses all 5 validated archetypes cleanly across seed and bundled lessons`() {
+        val assetFile = java.io.File("src/main/assets/ua_lessons_v2.json")
+        val listType = com.squareup.moshi.Types.newParameterizedType(List::class.java, Lesson::class.java)
+        val listAdapter = moshi.adapter<List<Lesson>>(listType).lenient()
+        val allLessons = (SeedLessons.wave1Lessons + listAdapter.fromJson(assetFile.readText(Charsets.UTF_8))!!)
+            .associateBy { it.id }
+
+        val sqlJoin = allLessons.getValue("sql_003_left_join").visualSpec
+        assertNotNull(sqlJoin)
+        assertEquals("grid_xray", sqlJoin!!.archetype)
+        assertEquals(2, sqlJoin.steps.size)
+        assertEquals(1, sqlJoin.fatigueDefaultStep)
+        assertTrue(sqlJoin.steps[0].rows.isNotEmpty())
+
+        val vat = allLessons.getValue("ua_fin_001_vat_first_event").visualSpec
+        assertNotNull(vat)
+        assertEquals("swimlane_race", vat!!.archetype)
+        assertEquals(2, vat.steps.size)
+        assertEquals(3, vat.steps[0].lanes.size)
+
+        val consolidation = allLessons.getValue("ua_fin_002_tov_fop_consolidation").visualSpec
+        assertNotNull(consolidation)
+        assertEquals("ledger_split", consolidation!!.archetype)
+        assertEquals(2, consolidation.steps.size)
+        assertTrue(consolidation.steps[0].buckets.isNotEmpty())
+
+        val folding = allLessons.getValue("ua_pq_006_edrpou_query_folding").visualSpec
+        assertNotNull(folding)
+        assertEquals("pipeline_flow", folding!!.archetype)
+        assertEquals(2, folding.steps.size)
+        assertEquals(3, folding.steps[0].nodes.size)
+
+        val fifo = allLessons.getValue("ua_fin_004_fifo_vs_avg").visualSpec
+        assertNotNull(fifo)
+        assertEquals("bar_delta", fifo!!.archetype)
+        assertEquals(1, fifo.steps.size)
+        assertEquals(2, fifo.steps[0].bars.size)
+        assertEquals(28000f, fifo.steps[0].bars[0].value, 0.01f)
+        assertEquals(24000f, fifo.steps[0].bars[1].value, 0.01f)
+    }
+
+    @Test
+    fun `visual_spec omits cleanly on legacy json and tolerates unknown future archetype and extra keys`() {
+        val legacyJson = """
+        {
+          "id": "legacy_no_visual",
+          "title": "Legacy lesson",
+          "module": "MS SQL",
+          "tldr": "Short summary"
+        }
+        """.trimIndent()
+        val legacyLesson = lessonAdapter.fromJson(legacyJson)
+        assertNotNull(legacyLesson)
+        assertNull(legacyLesson!!.visualSpec)
+
+        val futureJson = """
+        {
+          "id": "future_visual_lesson",
+          "title": "Future Visual Lesson",
+          "module": "Power BI",
+          "tldr": "Short summary",
+          "visual_spec": {
+            "schema_version": 2,
+            "archetype": "future_3d_cube",
+            "title": "Future Hologram",
+            "unknown_top_flag": true,
+            "steps": [
+              {
+                "step_no": 1,
+                "label": "Step 1",
+                "caption": "Graceful fallback caption",
+                "unknown_nested": [1, 2, 3]
+              }
+            ]
+          }
+        }
+        """.trimIndent()
+        val futureLesson = lessonAdapter.fromJson(futureJson)
+        assertNotNull(futureLesson)
+        assertNotNull(futureLesson!!.visualSpec)
+        assertEquals("future_3d_cube", futureLesson.visualSpec!!.archetype)
+        assertEquals(1, futureLesson.visualSpec!!.steps.size)
+    }
 }
+

@@ -52,6 +52,7 @@ import com.example.data.model.FreeRecallChallenge
 import com.example.data.model.FsrsRating
 import com.example.data.model.ScenarioOption
 import com.example.data.model.ScenarioQuestion
+import com.example.data.model.VisualSpec
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.CodeTextStyle
@@ -60,6 +61,7 @@ import com.example.ui.theme.Emerald500
 import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.OnEmerald
 import com.example.ui.theme.OnSky
+import com.example.ui.theme.Rose300
 import com.example.ui.theme.Rose400
 import com.example.ui.theme.RoseContainer
 import com.example.ui.theme.Sky300
@@ -109,7 +111,7 @@ fun FsrsRatingBar(
             FsrsRatingButton(
                 title = "Знову",
                 intervalText = formatFsrsIntervalUkrainian(intervalPreviews[FsrsRating.AGAIN] ?: 1),
-                accentColor = Rose400,
+                accentColor = Rose300,
                 containerColor = RoseContainer,
                 onClick = { onRate(FsrsRating.AGAIN) },
                 modifier = Modifier
@@ -309,12 +311,12 @@ fun BugHunterExerciseView(
                 border = BorderStroke(1.dp, Rose400.copy(alpha = 0.6f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "Рядок #$tappedLineNo виглядає безпечно — придивись уважніше до логіки з'єднання чи формули.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Rose400,
-                    modifier = Modifier.padding(12.dp)
-                )
+                    Text(
+                        text = "Рядок #$tappedLineNo виглядає безпечно — придивись уважніше до логіки з'єднання чи формули.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Rose300,
+                        modifier = Modifier.padding(12.dp)
+                    )
             }
         }
 
@@ -680,7 +682,7 @@ fun ScenarioChoiceExerciseView(
                             Text(
                                 text = if (isCorrect) "Правильно!" else "Є підводний камінь",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = if (isCorrect) Emerald400 else Rose400
+                                color = if (isCorrect) Emerald400 else Rose300
                             )
                         }
                         Text(
@@ -766,7 +768,9 @@ fun FreeRecallBlindTestView(
     freeRecall: FreeRecallChallenge,
     intervalPreviews: Map<FsrsRating, Int>,
     onRate: (FsrsRating, Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    visualSpec: VisualSpec? = null,
+    isFatigueMode: Boolean = false
 ) {
     var revealed by remember(lessonId) { mutableStateOf(false) }
     var checkedPoints by remember(lessonId) { mutableStateOf(setOf<Int>()) }
@@ -920,6 +924,13 @@ fun FreeRecallBlindTestView(
                         }
                     }
                 }
+            }
+
+            if (visualSpec != null) {
+                VisualExplainerCard(
+                    spec = visualSpec,
+                    isFatigueMode = isFatigueMode
+                )
             }
 
             FsrsRatingBar(

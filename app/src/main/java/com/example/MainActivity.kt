@@ -7,6 +7,7 @@ import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,14 +26,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.LibraryBooks
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.SportsEsports
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.mentor.configureAppCheck
 import com.example.data.model.AppTab
 import com.example.ui.FinDataViewModel
 import com.example.ui.components.FinDataTopHeader
@@ -77,9 +79,11 @@ import com.example.ui.labs.LAB_ID_POWER_BI_STAR_DAX
 import com.example.ui.labs.LAB_ID_QUERY_FOLDING
 import com.example.ui.labs.PowerBiStarDaxLabScreen
 import com.example.ui.labs.QueryFoldingLabScreen
+import com.example.ui.mentor.AiMentorScreen
 import com.example.ui.screens.AiAuditContent
 import com.example.ui.screens.LibraryImportScreen
 import com.example.ui.screens.TodayScreen
+import com.example.ui.tracks.TracksHubScreen
 import com.example.ui.theme.FinDataGymTheme
 import com.example.ui.theme.Sky300
 import com.example.ui.theme.Sky400
@@ -95,6 +99,9 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // CRITICAL: Configure Firebase App Check with launch intent BEFORE setContent or ViewModels
+        configureAppCheck(this, intent)
+
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
@@ -288,7 +295,15 @@ fun FinDataApp(
                     ) {
                         FinDataTopHeader(
                             streakState = uiState.streakState,
-                            onStreakClick = { viewModel.setShowStreakDialog(true) }
+                            onStreakClick = { viewModel.setShowStreakDialog(true) },
+                            onOpenLibraryClick = {
+                                if (uiState.selectedTab == AppTab.LIBRARY) {
+                                    viewModel.selectTab(AppTab.TODAY)
+                                } else {
+                                    viewModel.selectTab(AppTab.LIBRARY)
+                                }
+                            },
+                            isLibraryActive = uiState.selectedTab == AppTab.LIBRARY
                         )
 
                         if (uiState.isLoading) {
@@ -347,56 +362,92 @@ fun FinDataApp(
                                     onOpenLessonFromAudit = viewModel::openLessonFromLibrary
                                 )
 
-                                AppTab.AUDIT -> AiAuditContent(
-                                    searchQuery = uiState.auditSearchQuery,
-                                    selectedTag = uiState.selectedAuditTag,
-                                    availableTags = uiState.availableAuditTags,
-                                    filteredLessons = uiState.filteredAuditLessons,
-                                    checkedRedFlags = uiState.checkedRedFlags,
-                                    onSearchQueryChange = viewModel::updateAuditSearchQuery,
-                                    onSelectTag = viewModel::selectAuditTag,
-                                    onToggleRedFlag = viewModel::toggleRedFlagCheck,
-                                    onCopyPrompt = { prompt -> copyToClipboard("AI Audit Prompt", prompt, "Промпт скопійовано") },
-                                    onOpenLesson = viewModel::openLessonFromLibrary,
-                                    showHeaderBanner = true
-                                )
-
-                                AppTab.LIBRARY -> LibraryImportScreen(
-                                    lessons = uiState.lessons,
-                                    progressMap = uiState.progressMap,
-                                    showImportDialog = uiState.showImportDialog,
-                                    lastImportResult = uiState.lastImportResult,
-                                    onOpenLesson = viewModel::openLessonFromLibrary,
-                                    onOpenImportDialog = { viewModel.setShowImportDialog(true) },
-                                    onDismissImportDialog = { viewModel.setShowImportDialog(false) },
-                                    onImportJsonText = { rawJson ->
-                                        viewModel.importLessonsJson(rawJson) { res ->
-                                            val msg = buildString {
-                                                if (res.lessonsAdded > 0) append("Додано уроків: ${res.lessonsAdded}")
-                                                if (res.progressRestored > 0) {
-                                                    if (isNotEmpty()) append(" · ")
-                                                    append("Відновлено прогрес: ${res.progressRestored}")
-                                                }
-                                                if (isEmpty()) append("Імпорт завершено")
+                                AppTab.TRACKS -> TracksHubScreen(
+                                    trackProgressMap = uiState.trackProgressMap,
+                                    onExerciseCompleted = { exId, trackId, stage, attempts, hints, bestCode, xp ->
+                                        viewModel.recordTrackExerciseCompletion(
+                                            exerciseId = exId,
+                                            trackId = trackId,
+                                            stage = stage,
+                                            attempts = attempts,
+                                            hintsUsed = hints,
+                                            bestCode = bestCode,
+                                            xpReward = xp
+                                        ) { firstTime ->
+                                            if (firstTime) {
+                                                showMessage("Вправу треку виконано! +$xp XP")
                                             }
-                                            showMessage(msg)
                                         }
                                     },
-                                    onPickJsonFile = {
-                                        openJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                                    },
-                                    onExportProgressFile = {
-                                        viewModel.exportBackupJson { json ->
-                                            pendingExportJson = json
-                                            createJsonBackupLauncher.launch("findata_gym_backup.json")
-                                        }
-                                    },
-                                    onCopyBackupToClipboard = {
-                                        viewModel.exportBackupJson { json ->
-                                            copyToClipboard("FinData Backup", json, "JSON-бекап скопійовано в буфер")
-                                        }
+                                    onAskMentor = { fragment, title ->
+                                        viewModel.askMentorWithFragment(fragment, title)
                                     }
                                 )
+
+                                AppTab.MENTOR -> AiMentorScreen(
+                                    pendingPrefillPrompt = uiState.pendingMentorPrompt,
+                                    onPrefillConsumed = viewModel::consumePendingMentorPrompt,
+                                    onCopyCode = { code -> copyToClipboard("Mentor Code", code, "Код скопійовано") },
+                                    onOpenLessonById = viewModel::openLessonFromLibrary,
+                                    onShowMessage = ::showMessage
+                                )
+
+                                AppTab.AUDIT -> {
+                                    BackHandler { viewModel.selectTab(AppTab.TODAY) }
+                                    AiAuditContent(
+                                        searchQuery = uiState.auditSearchQuery,
+                                        selectedTag = uiState.selectedAuditTag,
+                                        availableTags = uiState.availableAuditTags,
+                                        filteredLessons = uiState.filteredAuditLessons,
+                                        checkedRedFlags = uiState.checkedRedFlags,
+                                        onSearchQueryChange = viewModel::updateAuditSearchQuery,
+                                        onSelectTag = viewModel::selectAuditTag,
+                                        onToggleRedFlag = viewModel::toggleRedFlagCheck,
+                                        onCopyPrompt = { prompt -> copyToClipboard("AI Audit Prompt", prompt, "Промпт скопійовано") },
+                                        onOpenLesson = viewModel::openLessonFromLibrary,
+                                        showHeaderBanner = true
+                                    )
+                                }
+
+                                AppTab.LIBRARY -> {
+                                    BackHandler { viewModel.selectTab(AppTab.TODAY) }
+                                    LibraryImportScreen(
+                                        lessons = uiState.lessons,
+                                        progressMap = uiState.progressMap,
+                                        showImportDialog = uiState.showImportDialog,
+                                        lastImportResult = uiState.lastImportResult,
+                                        onOpenLesson = viewModel::openLessonFromLibrary,
+                                        onOpenImportDialog = { viewModel.setShowImportDialog(true) },
+                                        onDismissImportDialog = { viewModel.setShowImportDialog(false) },
+                                        onImportJsonText = { rawJson ->
+                                            viewModel.importLessonsJson(rawJson) { res ->
+                                                val msg = buildString {
+                                                    if (res.lessonsAdded > 0) append("Додано уроків: ${res.lessonsAdded}")
+                                                    if (res.progressRestored > 0) {
+                                                        if (isNotEmpty()) append(" · ")
+                                                        append("Відновлено прогрес: ${res.progressRestored}")
+                                                    }
+                                                    if (isEmpty()) append("Імпорт завершено")
+                                                }
+                                                showMessage(msg)
+                                            }
+                                        },
+                                        onPickJsonFile = {
+                                            openJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                        },
+                                        onExportProgressFile = {
+                                            viewModel.exportBackupJson { json ->
+                                                pendingExportJson = json
+                                                createJsonBackupLauncher.launch("findata_gym_backup.json")
+                                            }
+                                        },
+                                        onCopyBackupToClipboard = {
+                                            viewModel.exportBackupJson { json ->
+                                                copyToClipboard("FinData Backup", json, "JSON-бекап скопійовано в буфер")
+                                            }
+                                        }
+                                    )
+                                }
 
                                 AppTab.ARENA -> {
                                     when (uiState.activeLabId) {
@@ -505,19 +556,19 @@ private enum class NavItemSpec(
         unselectedIcon = Icons.Outlined.Bolt,
         testTag = "nav_tab_today"
     ),
-    AUDIT(
-        tab = AppTab.AUDIT,
-        label = "Аудит ШІ",
-        selectedIcon = Icons.Filled.VerifiedUser,
-        unselectedIcon = Icons.Outlined.VerifiedUser,
-        testTag = "nav_tab_audit"
+    TRACKS(
+        tab = AppTab.TRACKS,
+        label = "Треки",
+        selectedIcon = Icons.Filled.Code,
+        unselectedIcon = Icons.Outlined.Code,
+        testTag = "nav_tab_tracks"
     ),
-    LIBRARY(
-        tab = AppTab.LIBRARY,
-        label = "База / Імпорт",
-        selectedIcon = Icons.Filled.LibraryBooks,
-        unselectedIcon = Icons.Outlined.LibraryBooks,
-        testTag = "nav_tab_library"
+    MENTOR(
+        tab = AppTab.MENTOR,
+        label = "Ментор",
+        selectedIcon = Icons.Filled.AutoAwesome,
+        unselectedIcon = Icons.Outlined.AutoAwesome,
+        testTag = "nav_tab_mentor"
     ),
     ARENA(
         tab = AppTab.ARENA,

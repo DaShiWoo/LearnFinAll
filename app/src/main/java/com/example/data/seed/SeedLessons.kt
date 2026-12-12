@@ -11,6 +11,9 @@ import com.example.data.model.FreeRecallChallenge
 import com.example.data.model.Lesson
 import com.example.data.model.ScenarioOption
 import com.example.data.model.ScenarioQuestion
+import com.example.data.model.VisualGridRow
+import com.example.data.model.VisualSpec
+import com.example.data.model.VisualStep
 
 object SeedLessons {
 
@@ -105,6 +108,38 @@ LEFT JOIN payments_agg p
                     "Пояснив, що DISTINCT не вирішує проблему",
                     "Запропонував попередню агрегацію у CTE з GROUP BY по ключу",
                     "Згадав контрольну звірку SUM до і після JOIN"
+                )
+            ),
+            visualSpec = VisualSpec(
+                schemaVersion = 1,
+                archetype = "grid_xray",
+                title = "LEFT JOIN Fan-out vs CTE GROUP BY",
+                subtitle = "Замовлення #105 (100к) + 2 оплати (60к, 40к)",
+                fatigueDefaultStep = 1,
+                steps = listOf(
+                    VisualStep(
+                        stepNo = 1,
+                        label = "Прямий JOIN ❌",
+                        caption = "2 оплати роздвоїли рядок #105 → SUM() завищено вдвічі!",
+                        metricBadge = "SUM: 200 000 грн (×2!)",
+                        metricTone = "rose",
+                        columns = listOf("Замовл.", "Сума", "Оплата"),
+                        rows = listOf(
+                            VisualGridRow(cells = listOf("#105", "100 000", "60 000"), tone = "rose", tag = "ДУБЛЬ"),
+                            VisualGridRow(cells = listOf("#105", "100 000", "40 000"), tone = "rose", tag = "ДУБЛЬ")
+                        )
+                    ),
+                    VisualStep(
+                        stepNo = 2,
+                        label = "CTE + GROUP BY ✅",
+                        caption = "Оплати згорнуті до 1 рядка на ключ → сума точна.",
+                        metricBadge = "SUM: 100 000 грн",
+                        metricTone = "emerald",
+                        columns = listOf("Замовл.", "Сума", "Оплач."),
+                        rows = listOf(
+                            VisualGridRow(cells = listOf("#105", "100 000", "100 000"), tone = "emerald", tag = "1:1 OK")
+                        )
+                    )
                 )
             )
         ),

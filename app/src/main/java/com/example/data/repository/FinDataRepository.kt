@@ -8,8 +8,14 @@ import com.example.data.local.FinDataDatabase
 import com.example.data.local.LessonEntity
 import com.example.data.local.LessonProgressEntity
 import com.example.data.local.StreakStateEntity
+import com.example.data.local.TrackExerciseProgressEntity
+import com.example.data.mentor.Eli5Dto
+import com.example.data.mentor.OneTapFsrsCardDto
+import com.example.data.model.AiAgentAudit
+import com.example.data.model.Eli5Block
 import com.example.data.model.ExerciseTypes
 import com.example.data.model.FinDataBackup
+import com.example.data.model.FreeRecallChallenge
 import com.example.data.model.FsrsCardState
 import com.example.data.model.FsrsRating
 import com.example.data.model.ImportResult
@@ -17,6 +23,7 @@ import com.example.data.model.Lesson
 import com.example.data.model.LessonProgress
 import com.example.data.model.LessonStatus
 import com.example.data.model.StreakState
+import com.example.data.rag.LocalKnowledgeRag
 import com.example.data.seed.SeedLessons
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
@@ -42,6 +49,9 @@ class FinDataRepository(
     private val progressDao = database.progressDao()
     private val streakDao = database.streakDao()
     private val checkedRedFlagDao = database.checkedRedFlagDao()
+    private val trackProgressDao = database.trackExerciseProgressDao()
+    private val mentorMessageDao = database.mentorMessageDao()
+    private val localRag = LocalKnowledgeRag(database)
 
     // Moshi ignores unknown JSON keys by default (never failOnUnknown), preserving v1/v2 compatibility.
     private val moshi: Moshi = Moshi.Builder()
@@ -68,6 +78,9 @@ class FinDataRepository(
     }
 
     val checkedRedFlagsFlow: Flow<Set<String>> = checkedRedFlagDao.observeAllFlagKeys().map { it.toSet() }
+
+    val trackProgressMapFlow: Flow<Map<String, TrackExerciseProgressEntity>> =
+        trackProgressDao.observeAllProgress().map { list -> list.associateBy { it.exerciseId } }
 
     private val _completedLabMissionsFlow = MutableStateFlow(readCompletedLabMissions())
     val completedLabMissionsFlow: StateFlow<Set<String>> = _completedLabMissionsFlow.asStateFlow()
@@ -106,6 +119,10 @@ class FinDataRepository(
         lessonDao.upsertLessons(seedEntities)
         seedBundledAssetLessons()
         reconcileStreakForToday()
+        val allLessons = lessonDao.getAllLessonsOnce().mapNotNull { entity ->
+            runCatching { lessonAdapter.fromJson(entity.payloadJson) }.getOrNull()
+        }
+        localRag.rebuildIndex(allLessons)
     }
 
     private suspend fun seedBundledAssetLessons() {
@@ -120,28 +137,43 @@ class FinDataRepository(
 
         if (parsedLessons.isEmpty()) return
 
-        val existingIds = lessonDao.getAllLessonsOnce().mapTo(HashSet()) { it.id }
-        val newAssetEntities = parsedLessons
+        val existingById = lessonDao.getAllLessonsOnce().associateBy { it.id }
+        val newAssetEntities = mutableListOf<LessonEntity>()
+        val updatedVisualSpecEntities = mutableListOf<LessonEntity>()
+
+        parsedLessons
             .filter { lesson ->
                 lesson.id.isNotBlank() &&
                     lesson.title.isNotBlank() &&
                     lesson.module.isNotBlank() &&
-                    lesson.tldr.isNotBlank() &&
-                    lesson.id !in existingIds
+                    lesson.tldr.isNotBlank()
             }
-            .mapIndexed { idx, lesson ->
-                lesson.copy(
+            .forEachIndexed { idx, lesson ->
+                val normalized = lesson.copy(
                     wave = lesson.wave.coerceIn(1, 3),
                     cognitiveLoad = lesson.cognitiveLoad.coerceIn(1, 3),
                     orderIndex = if (lesson.orderIndex == 0) 100 + idx else lesson.orderIndex,
                     xpReward = lesson.xpReward.coerceAtLeast(5),
                     exerciseType = lesson.exerciseType.ifBlank { ExerciseTypes.SCENARIO_CHOICE },
                     isCustom = false
-                ).toEntity()
+                )
+                val existing = existingById[lesson.id]
+                if (existing == null) {
+                    newAssetEntities += normalized.toEntity()
+                } else if (!existing.isCustom && normalized.visualSpec != null) {
+                    // Refresh non-custom bundled lessons when visual_spec was previously null (preserving progress & streak)
+                    val existingLesson = runCatching { lessonAdapter.fromJson(existing.payloadJson) }.getOrNull()
+                    if (existingLesson?.visualSpec == null) {
+                        updatedVisualSpecEntities += normalized.toEntity()
+                    }
+                }
             }
 
         if (newAssetEntities.isNotEmpty()) {
             lessonDao.insertSeedLessons(newAssetEntities)
+        }
+        if (updatedVisualSpecEntities.isNotEmpty()) {
+            lessonDao.upsertLessons(updatedVisualSpecEntities)
         }
     }
 
@@ -423,6 +455,129 @@ class FinDataRepository(
         true
     }
 
+    suspend fun recordTrackExerciseProgress(
+        exerciseId: String,
+        trackId: String,
+        stage: String,
+        completed: Boolean,
+        attempts: Int,
+        hintsUsed: Int,
+        bestCode: String?,
+        xpReward: Int,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Boolean = withContext(Dispatchers.IO) {
+        val existing = trackProgressDao.getById(exerciseId)
+        val firstCompletion = completed && existing?.completed != true
+        trackProgressDao.upsertProgress(
+            TrackExerciseProgressEntity(
+                exerciseId = exerciseId,
+                trackId = trackId,
+                stage = stage,
+                completed = completed || existing?.completed == true,
+                attempts = (existing?.attempts ?: 0) + attempts.coerceAtLeast(1),
+                hintsUsed = (existing?.hintsUsed ?: 0) + hintsUsed.coerceAtLeast(0),
+                bestCode = bestCode ?: existing?.bestCode,
+                completedAt = if (completed) (existing?.completedAt ?: nowMillis) else existing?.completedAt
+            )
+        )
+        if (firstCompletion && xpReward > 0) {
+            awardDirectXp(xpReward, nowMillis)
+        }
+        firstCompletion
+    }
+
+    suspend fun findSimilarLessonTitle(candidateTitle: String): String? = withContext(Dispatchers.IO) {
+        val trimmed = candidateTitle.trim()
+        if (trimmed.length < 4) return@withContext null
+        val normalizedCandidate = trimmed.lowercase()
+        val exactMatch = lessonDao.getAllLessonsOnce().firstOrNull { entity ->
+            entity.title.trim().equals(trimmed, ignoreCase = true) ||
+                entity.title.lowercase().contains(normalizedCandidate) ||
+                normalizedCandidate.contains(entity.title.lowercase())
+        }
+        if (exactMatch != null) return@withContext exactMatch.title
+
+        val ragHits = localRag.searchTopChunks(trimmed, limit = 1)
+        val topHit = ragHits.firstOrNull() ?: return@withContext null
+        // Require at least 2 shared meaningful normalized words (strips Ukrainian guillemets/punctuation)
+        val wordSplit = Regex("[^\\p{L}\\p{N}]+")
+        val candidateWords = normalizedCandidate.split(wordSplit).filter { it.length >= 3 }.toSet()
+        val hitWords = topHit.title.lowercase().split(wordSplit).filter { it.length >= 3 }.toSet()
+        if (candidateWords.intersect(hitWords).size >= 2) topHit.title else null
+    }
+
+    suspend fun saveMentorCardAsFsrsLesson(
+        messageId: Long,
+        card: OneTapFsrsCardDto,
+        eli5: Eli5Dto,
+        nowMillis: Long = System.currentTimeMillis()
+    ): String = withContext(Dispatchers.IO) {
+        val lessonId = "mentor_card_$nowMillis"
+        val cleanKeyPoints = card.keyPoints
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .take(3)
+            .ifEmpty { listOf("Перевірити ключову умову у джерелі даних") }
+
+        val lesson = Lesson(
+            id = lessonId,
+            title = card.title.ifBlank { "Нотатка ШІ-ментора" }.take(80),
+            module = card.module.ifBlank { "ШІ-Ментор" },
+            wave = 1,
+            orderIndex = 900,
+            fatigueFriendly = true,
+            cognitiveLoad = 2,
+            tags = listOf("ШІ-Ментор", card.module.ifBlank { "Практика" }).distinct(),
+            tldr = eli5.oneRule.ifBlank { card.idealAnswer }.take(220),
+            plainExplanation = card.idealAnswer,
+            numericExample = eli5.story,
+            aiAgentAudit = AiAgentAudit(
+                mistakeTitle = "Пастка з розбору ШІ-ментора",
+                mistakeDescription = card.redFlag.ifBlank { "Звіряй контрольні підсумки після кожної трансформації." },
+                redFlags = listOf(
+                    card.redFlag.ifBlank { "Перевір контрольні суми до і після запиту" },
+                    "Переконайся у відсутності прихованих дублікатів та NULL"
+                ),
+                verificationPrompt = card.verificationPrompt.ifBlank {
+                    "Перевір цей розрахунок за правилом: ${eli5.oneRule}"
+                }
+            ),
+            isCustom = true,
+            eli5 = Eli5Block(
+                analogyTitle = eli5.analogyTitle.ifBlank { card.title },
+                story = eli5.story.ifBlank { card.idealAnswer },
+                oneRule = eli5.oneRule.ifBlank { card.idealAnswer }
+            ),
+            xpReward = 25,
+            exerciseType = ExerciseTypes.SCENARIO_CHOICE,
+            freeRecall = FreeRecallChallenge(
+                question = card.question.ifBlank { "Поясни головне правило теми: ${card.title}" },
+                idealAnswer = card.idealAnswer.ifBlank { eli5.oneRule },
+                keyPoints = cleanKeyPoints
+            )
+        )
+
+        lessonDao.upsertLessons(listOf(lesson.toEntity()))
+        localRag.indexLesson(lesson)
+        if (messageId > 0L) {
+            mentorMessageDao.updateSavedLessonId(messageId, lessonId)
+        }
+        awardDirectXp(10, nowMillis)
+        lessonId
+    }
+
+    private suspend fun awardDirectXp(xp: Int, nowMillis: Long) {
+        reconcileStreakForToday(nowMillis)
+        val today = currentEpochDay(nowMillis)
+        val current = streakDao.getStreakStateOnce() ?: defaultStreakEntity(today)
+        streakDao.upsertStreakState(
+            current.copy(
+                totalXp = current.totalXp + xp.coerceAtLeast(0),
+                todayEpochDay = today
+            )
+        )
+    }
+
     suspend fun importFromJson(rawJson: String): ImportResult = withContext(Dispatchers.IO) {
         val trimmed = rawJson.trim()
         if (trimmed.isEmpty()) {
@@ -572,6 +727,7 @@ class FinDataRepository(
             )
         }
         lessonDao.upsertLessons(normalized.map { it.toEntity() })
+        normalized.forEach { localRag.indexLesson(it) }
         return ImportResult(lessonsAdded = normalized.size)
     }
 

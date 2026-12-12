@@ -82,6 +82,7 @@ import com.example.ui.components.CodeSnippetBox
 import com.example.ui.components.FreeRecallBlindTestView
 import com.example.ui.components.FsrsRatingBar
 import com.example.ui.components.ScenarioChoiceExerciseView
+import com.example.ui.components.VisualExplainerCard
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.Emerald400
@@ -584,7 +585,9 @@ private fun LessonCardContainer(
                     lessonId = lesson.id,
                     freeRecall = lesson.freeRecall!!,
                     intervalPreviews = intervalPreviews,
-                    onRate = { rating, correct -> onRateLesson(rating, correct) }
+                    onRate = { rating, correct -> onRateLesson(rating, correct) },
+                    visualSpec = lesson.visualSpec,
+                    isFatigueMode = isFatigue
                 )
             } else {
                 // 4-Step (or 3-Step in Fatigue) Progress Stepper
@@ -722,6 +725,12 @@ private fun StepOneEli5(
                 style = MaterialTheme.typography.bodyLarge,
                 color = TextSecondary
             )
+            if (lesson.visualSpec != null) {
+                VisualExplainerCard(
+                    spec = lesson.visualSpec,
+                    isFatigueMode = isFatigue
+                )
+            }
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = EmeraldContainer.copy(alpha = 0.72f),
@@ -749,6 +758,12 @@ private fun StepOneEli5(
                 }
             }
         } else {
+            if (lesson.visualSpec != null) {
+                VisualExplainerCard(
+                    spec = lesson.visualSpec,
+                    isFatigueMode = isFatigue
+                )
+            }
             // Safe fallback to TL;DR for v1 imported lessons without ELI5 block
             Surface(
                 shape = RoundedCornerShape(14.dp),
