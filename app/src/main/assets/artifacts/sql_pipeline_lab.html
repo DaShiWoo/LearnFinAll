@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --bg:#060B16; --sky:#38BDF8; --emerald:#34D399; --amber:#FBBF24; --rose:#FB7185; --text:#F8FAFC; --muted:#94A3B8; }
+  * { box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  .wrap { display:flex; flex-direction:column; height:100%; padding:8px 10px 10px; gap:8px; }
+  .stage-box { flex:1; border-radius:14px; background:radial-gradient(circle at 25% 20%, rgba(56,189,248,0.13), transparent 55%), #070D1A; border:1px solid #1E293B; overflow:hidden; }
+  svg { width:100%; height:100%; display:block; }
+  .controls { display:flex; flex-direction:column; gap:7px; background:#0C1424; border:1px solid #1E293B; border-radius:12px; padding:8px 10px; }
+  .pills { display:flex; gap:6px; }
+  .pill { flex:1; background:#131E33; color:var(--muted); border:1px solid #26354F; border-radius:9px; padding:7px 6px; font-size:11px; font-weight:700; text-align:center; cursor:pointer; }
+  .pill.bad.active { background:rgba(251,113,133,0.2); color:#FFE4E6; border-color:var(--rose); }
+  .pill.good.active { background:rgba(52,211,153,0.2); color:#D1FAE5; border-color:var(--emerald); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage-box">
+    <svg viewBox="0 0 420 256" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <pattern id="g" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#1D2B45"/></pattern>
+        <filter id="gl"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect width="420" height="256" fill="url(#g)"/>
+
+      <text id="topTitle" x="16" y="22" fill="#7DD3FC" font-size="10" font-weight="800">ПОТІК ДАНИХ: SQL SERVER → ФІЛЬТР → ЗВІТ</text>
+
+      <!-- Pipe Track -->
+      <rect x="26" y="76" width="368" height="40" rx="20" fill="#0B1325" stroke="#243452" stroke-width="1.5"/>
+      <!-- Animated Particles Container -->
+      <g id="particles"></g>
+
+      <!-- Left: SQL Server -->
+      <g transform="translate(14,54)">
+        <rect width="98" height="84" rx="12" fill="#0F1F36" stroke="#38BDF8" stroke-width="1.6"/>
+        <text x="49" y="26" text-anchor="middle" font-size="18">🗄️</text>
+        <text x="49" y="45" text-anchor="middle" fill="#F8FAFC" font-size="10" font-weight="800">SQL / 1С БАЗА</text>
+        <text x="49" y="61" text-anchor="middle" fill="#7DD3FC" font-size="9.5" font-weight="800">8 000 000 рядків</text>
+        <text id="sqlNote" x="49" y="74" text-anchor="middle" fill="#94A3B8" font-size="8.2">Сирі дані + чернетки</text>
+      </g>
+
+      <!-- Center: Laser Filter Gate -->
+      <g id="gateGroup" transform="translate(166,48)">
+        <rect id="gateRect" width="88" height="96" rx="12" fill="#09261E" stroke="#34D399" stroke-width="1.8"/>
+        <text id="gateIcon" x="44" y="26" text-anchor="middle" font-size="17">🛡️</text>
+        <text id="gateTitle" x="44" y="46" text-anchor="middle" fill="#ECFDF5" font-size="9.5" font-weight="800">ФІЛЬТР У SQL</text>
+        <text id="gateSub1" x="44" y="62" text-anchor="middle" fill="#6EE7B7" font-size="8.8" font-weight="700">WHERE 4026</text>
+        <text id="gateSub2" x="44" y="76" text-anchor="middle" fill="#6EE7B7" font-size="8.5">_Posted = 1</text>
+        <text id="gateSub3" x="44" y="90" text-anchor="middle" fill="#34D399" font-size="8.5" font-weight="800">−92% сміття!</text>
+      </g>
+
+      <!-- Right: BI Dashboard -->
+      <g transform="translate(308,54)">
+        <rect id="biRect" width="98" height="84" rx="12" fill="#0B1F1B" stroke="#34D399" stroke-width="1.6"/>
+        <text x="49" y="26" text-anchor="middle" font-size="18">📊</text>
+        <text x="49" y="45" text-anchor="middle" fill="#F8FAFC" font-size="10" font-weight="800">POWER BI / ПК</text>
+        <text id="biSpeed" x="49" y="63" text-anchor="middle" fill="#34D399" font-size="12" font-weight="900">⚡ 14 сек</text>
+        <text id="biRows" x="49" y="76" text-anchor="middle" fill="#6EE7B7" font-size="8.5">650k чистих рядків</text>
+      </g>
+
+      <!-- Bottom Telemetry Summary -->
+      <g transform="translate(14,164)">
+        <rect id="statBox" width="392" height="78" rx="13" fill="#082019" stroke="#34D399" stroke-width="1.6"/>
+        <text id="statHead" x="14" y="23" fill="#6EE7B7" font-size="10.5" font-weight="800">✅ QUERY FOLDING + ІНДЕКС ПРАЦЮЮТЬ!</text>
+        <text id="statBody" x="14" y="45" fill="#E2E8F0" font-size="10.5" font-weight="600">Сервер сам відсікає старі роки й чернетки ДО відправки по мережі.</text>
+        <text id="statFoot" x="14" y="65" fill="#34D399" font-size="10" font-weight="800">Трафік мережі: 650k рядків · 0 помилок ЄДРПОУ · 14 сек</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="controls">
+    <div class="pills">
+      <div class="pill bad" id="bSlow" onclick="setFast(false)">🐢 Зламаний Folding (18 хв ❌)</div>
+      <div class="pill good active" id="bFast" onclick="setFast(true)">⚡ Фільтр на сервері (14 сек ✅)</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+let fast = true;
+let playing = true;
+let speed = 1;
+let t = 0;
+
+function el(tag, attrs) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+}
+
+const particlesEl = document.getElementById('particles');
+const dots = [];
+for (let i = 0; i < 14; i++) {
+  const c = el('circle', { r: 4.5, cx: 110, cy: 96, fill: '#38BDF8' });
+  particlesEl.appendChild(c);
+  dots.push({ el: c, offset: i / 14, lane: (i % 3 - 1) * 9 });
+}
+
+function updateUI() {
+  document.getElementById('bFast').classList.toggle('active', fast);
+  document.getElementById('bSlow').classList.toggle('active', !fast);
+
+  document.getElementById('gateRect').setAttribute('fill', fast ? '#09261E' : '#2A0E1C');
+  document.getElementById('gateRect').setAttribute('stroke', fast ? '#34D399' : '#FB7185');
+  document.getElementById('gateIcon').textContent = fast ? '🛡️' : '🔥';
+  document.getElementById('gateTitle').textContent = fast ? 'ФІЛЬТР У SQL' : 'MERGE ДО ФІЛЬТРА';
+  document.getElementById('gateSub1').textContent = fast ? 'INDEX SEEK ⚡' : 'FULL SCAN 🐢';
+  document.getElementById('gateSub2').textContent = fast ? 'Лише 2026 + Posted' : 'Тягне ВСІ 8M рядків';
+  document.getElementById('gateSub3').textContent = fast ? '−92% сміття!' : 'Мережа забита!';
+
+  document.getElementById('biRect').setAttribute('stroke', fast ? '#34D399' : '#FB7185');
+  document.getElementById('biRect').setAttribute('fill', fast ? '#0B1F1B' : '#230E18');
+  document.getElementById('biSpeed').textContent = fast ? '⚡ 14 сек' : '🐢 18 хв ❌';
+  document.getElementById('biSpeed').setAttribute('fill', fast ? '#34D399' : '#FB7185');
+  document.getElementById('biRows').textContent = fast ? '650k чистих рядків' : '8 000 000 у RAM!';
+
+  document.getElementById('statBox').setAttribute('stroke', fast ? '#34D399' : '#FB7185');
+  document.getElementById('statBox').setAttribute('fill', fast ? '#082019' : '#230E18');
+  document.getElementById('statHead').setAttribute('fill', fast ? '#6EE7B7' : '#FDA4AF');
+  document.getElementById('statHead').textContent = fast
+    ? '✅ ФІЛЬТРАЦІЯ НА СЕРВЕРІ (QUERY FOLDING + ІНДЕКС)'
+    : '❌ ЗАТОР У КАНАЛІ: FOLDING ЗЛАМАНО / ЧЕРНЕТКИ ПРОЛІЗЛИ';
+  document.getElementById('statBody').textContent = fast
+    ? 'Брудні рядки відсіюються прямо на шлюзі — у звіт летить лише чистий потік.'
+    : 'Комп’ютер викачує 8M рядків по мережі, щоб потім викинути 92% сміття локально.';
+  document.getElementById('statFoot').setAttribute('fill', fast ? '#34D399' : '#FB7185');
+  document.getElementById('statFoot').textContent = fast
+    ? 'Трафік: 650k рядків · Чисті дати й ключі · 14 сек'
+    : 'Трафік: 8 000 000 рядків · Ризик вильоту RAM · 18 хв';
+}
+
+function setFast(v) { fast = v; updateUI(); }
+
+window.__finStageSync = function(stepIdx, isPlay, spd) {
+  playing = !!isPlay; speed = Number(spd) || 1;
+  setFast(stepIdx >= 2);
+};
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (playing) t = (t + dt * (fast ? 0.52 : 0.14) * speed) % 1;
+
+  dots.forEach((d, idx) => {
+    const u = (t + d.offset) % 1;
+    const x = 112 + u * 196;
+    const isGarbage = idx % 3 !== 0;
+    if (fast && isGarbage && x > 186) {
+      d.el.setAttribute('opacity', '0');
+    } else {
+      d.el.setAttribute('opacity', '0.92');
+      d.el.setAttribute('cx', x.toFixed(1));
+      d.el.setAttribute('cy', (96 + d.lane).toFixed(1));
+      d.el.setAttribute('fill', fast ? (x > 210 ? '#34D399' : '#38BDF8') : '#FB7185');
+      d.el.setAttribute('r', fast ? '4.2' : '5.2');
+    }
+  });
+  requestAnimationFrame(loop);
+}
+updateUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

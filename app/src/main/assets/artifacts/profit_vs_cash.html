@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --bg:#060B16; --sky:#38BDF8; --emerald:#34D399; --amber:#FBBF24; --rose:#FB7185; --text:#F8FAFC; --muted:#94A3B8; }
+  * { box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  .wrap { display:flex; flex-direction:column; height:100%; padding:8px 10px 10px; gap:8px; }
+  .stage-box { flex:1; border-radius:14px; background:radial-gradient(circle at 25% 20%, rgba(52,211,153,0.12), transparent 55%), #070D1A; border:1px solid #1E293B; overflow:hidden; }
+  svg { width:100%; height:100%; display:block; }
+  .controls { display:flex; flex-direction:column; gap:7px; background:#0C1424; border:1px solid #1E293B; border-radius:12px; padding:8px 10px; }
+  .pills { display:flex; gap:6px; }
+  .pill { flex:1; background:#131E33; color:var(--muted); border:1px solid #26354F; border-radius:9px; padding:7px 5px; font-size:11px; font-weight:700; text-align:center; cursor:pointer; }
+  .pill.active { background:rgba(56,189,248,0.2); color:#E0F2FE; border-color:var(--sky); }
+  .pill.danger.active { background:rgba(251,113,133,0.2); color:#FFE4E6; border-color:var(--rose); }
+  .slider-row { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted); }
+  .slider-row strong { color:var(--amber); font-size:12px; min-width:68px; text-align:right; }
+  input[type=range] { flex:1; accent-color:var(--amber); height:22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage-box">
+    <svg viewBox="0 0 420 254" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <pattern id="d" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#1D2B45"/></pattern>
+        <filter id="gl"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect width="420" height="254" fill="url(#d)"/>
+
+      <!-- Left World: P&L Notebook (Always looks rich!) -->
+      <g transform="translate(16,18)">
+        <rect width="184" height="156" rx="14" fill="#0B1F1B" stroke="#34D399" stroke-width="1.6"/>
+        <text x="14" y="24" fill="#6EE7B7" font-size="10.5" font-weight="800">📒 ЗОШИТ P&amp;L (ПРИБУТОК)</text>
+        <line x1="14" y1="34" x2="170" y2="34" stroke="#134E4A" stroke-width="1"/>
+        <text x="14" y="56" fill="#CBD5E1" font-size="10.5">Відвантажили товар:</text>
+        <text x="170" y="56" text-anchor="end" fill="#34D399" font-size="11" font-weight="800">+1 200 000 ₴</text>
+        <text x="14" y="78" fill="#CBD5E1" font-size="10.5">Собівартість товару:</text>
+        <text x="170" y="78" text-anchor="end" fill="#94A3B8" font-size="11" font-weight="700">−1 000 000 ₴</text>
+        <line x1="14" y1="92" x2="170" y2="92" stroke="#134E4A" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <text x="14" y="114" fill="#A7F3D0" font-size="11" font-weight="800">ЧИСТИЙ ПРИБУТОК:</text>
+        <text x="14" y="138" fill="#34D399" font-size="21" font-weight="900">+200 000 ₴</text>
+        <text x="170" y="138" text-anchor="end" font-size="18">🏆</text>
+      </g>
+
+      <!-- Right World: Real Bank Cash Tank -->
+      <g transform="translate(220,18)">
+        <rect id="bankBox" width="184" height="156" rx="14" fill="#170E18" stroke="#FB7185" stroke-width="1.8"/>
+        <text x="14" y="24" fill="#FDA4AF" font-size="10.5" font-weight="800">🏦 ГАМАНЕЦЬ (CASH FLOW)</text>
+
+        <!-- Tank Frame -->
+        <rect x="20" y="40" width="54" height="100" rx="10" fill="#0A1020" stroke="#334155" stroke-width="1.5"/>
+        <!-- Zero watermark line inside tank -->
+        <line x1="16" y1="90" x2="78" y2="90" stroke="#FBBF24" stroke-width="1.4" stroke-dasharray="3 2"/>
+        <text x="82" y="93" fill="#FBBF24" font-size="8.5" font-weight="800">0 ₴</text>
+
+        <!-- Animated Liquid Level -->
+        <rect id="tankFill" x="22" y="90" width="50" height="48" rx="7" fill="#FB7185" opacity="0.82"/>
+
+        <!-- Live Cash Readout -->
+        <text x="84" y="56" fill="#94A3B8" font-size="9.5" font-weight="700">В КАСІ СЬОГОДНІ:</text>
+        <text id="cashVal" x="84" y="76" fill="#FB7185" font-size="15" font-weight="900">−800 000 ₴</text>
+        <text id="cashTag" x="84" y="116" fill="#FDA4AF" font-size="9.5" font-weight="800">КАСОВИЙ РОЗРИВ!</text>
+        <text id="cashSub" x="84" y="132" fill="#94A3B8" font-size="8.8">Оренда/ЗП нічим платити</text>
+      </g>
+
+      <!-- Bottom Truck Track: Where the money is stuck! -->
+      <g transform="translate(16,188)">
+        <rect width="388" height="52" rx="12" fill="#0D1628" stroke="#243452" stroke-width="1.2"/>
+        <text x="12" y="18" fill="#7DD3FC" font-size="9.5" font-weight="800">ШЛЯХ ГРОШЕЙ КЛІЄНТА (ДЕБІТОРКА):</text>
+        <text id="dayNote" x="376" y="18" text-anchor="end" fill="#FBBF24" font-size="9.5" font-weight="800">Відстрочка 60 днів</text>
+        <line x1="18" y1="35" x2="370" y2="35" stroke="#1E293B" stroke-width="5" stroke-linecap="round"/>
+        <line id="roadFill" x1="18" y1="35" x2="120" y2="35" stroke="#FBBF24" stroke-width="5" stroke-linecap="round"/>
+        <g id="moneyTruck" transform="translate(80,35)" filter="url(#gl)">
+          <circle r="11" fill="#1E293B" stroke="#FBBF24" stroke-width="1.6"/>
+          <text y="4" text-anchor="middle" font-size="12">🚚</text>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="controls">
+    <div class="pills">
+      <div class="pill" id="pCash" onclick="setDays(0)">0 дн (Передоплата)</div>
+      <div class="pill danger active" id="pGap" onclick="setDays(60)">60 дн (Розрив −800к)</div>
+      <div class="pill danger" id="pFreeze" onclick="setDays(90)">90 дн (Заморозка!)</div>
+    </div>
+    <div class="slider-row">
+      <span>Відстрочка клієнта:</span>
+      <input type="range" id="daySlider" min="0" max="90" step="15" value="60" oninput="setDays(this.value)">
+      <strong id="dayLbl">60 днів</strong>
+    </div>
+  </div>
+</div>
+
+<script>
+let days = 60;
+let playing = true;
+let speed = 1;
+let t = 0;
+
+function fmt(n) {
+  const sign = n < 0 ? '−' : '+';
+  return sign + Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₴';
+}
+
+function updateUI() {
+  document.getElementById('daySlider').value = days;
+  document.getElementById('dayLbl').textContent = days + ' днів';
+  document.getElementById('dayNote').textContent = days === 0 ? 'Гроші зайшли одразу ✅' : `Чекаємо оплату ${days} днів`;
+
+  ['pCash','pGap','pFreeze'].forEach(id => document.getElementById(id).classList.remove('active'));
+  if (days === 0) document.getElementById('pCash').classList.add('active');
+  else if (days <= 60) document.getElementById('pGap').classList.add('active');
+  else document.getElementById('pFreeze').classList.add('active');
+
+  // Cash available today: if 0 days -> +200k; as deferral grows -> drains down to -1,000k!
+  const paidRatio = Math.max(0, 1 - days / 72);
+  const cash = -1000000 + 1200000 * paidRatio;
+  const isNeg = cash < 0;
+
+  document.getElementById('cashVal').textContent = fmt(cash);
+  document.getElementById('cashVal').setAttribute('fill', isNeg ? '#FB7185' : '#34D399');
+  document.getElementById('bankBox').setAttribute('stroke', isNeg ? '#FB7185' : '#34D399');
+  document.getElementById('bankBox').setAttribute('fill', isNeg ? '#1C0B15' : '#0B1F1B');
+  document.getElementById('cashTag').textContent = isNeg ? '🚨 КАСОВИЙ РОЗРИВ!' : '✅ ГРОШІ В БАНКУ!';
+  document.getElementById('cashTag').setAttribute('fill', isNeg ? '#FDA4AF' : '#6EE7B7');
+  document.getElementById('cashSub').textContent = isNeg ? 'Прибуток на папері, касі порожньо' : 'P&L і Cash Flow зійшлися';
+
+  // Tank liquid bar around zero line (y=90)
+  const fill = document.getElementById('tankFill');
+  if (isNeg) {
+    const h = Math.min(48, Math.max(8, (Math.abs(cash) / 1000000) * 48));
+    fill.setAttribute('y', '90');
+    fill.setAttribute('height', h.toFixed(1));
+    fill.setAttribute('fill', '#FB7185');
+  } else {
+    const h = Math.min(46, Math.max(12, (cash / 250000) * 42));
+    fill.setAttribute('y', (90 - h).toFixed(1));
+    fill.setAttribute('height', h.toFixed(1));
+    fill.setAttribute('fill', '#34D399');
+  }
+}
+
+function setDays(v) { days = Number(v); updateUI(); }
+
+window.__finStageSync = function(stepIdx, isPlay, spd) {
+  playing = !!isPlay; speed = Number(spd) || 1;
+  if (stepIdx === 0) setDays(0);
+  else if (stepIdx === 1) setDays(60);
+  else setDays(90);
+};
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const pace = days === 0 ? 0.55 : Math.max(0.08, 0.36 - days * 0.003);
+  if (playing) t = (t + dt * pace * speed) % 1;
+  const x = 18 + 352 * t;
+  document.getElementById('roadFill').setAttribute('x2', x.toFixed(1));
+  document.getElementById('roadFill').setAttribute('stroke', days === 0 ? '#34D399' : '#FBBF24');
+  document.getElementById('moneyTruck').setAttribute('transform', `translate(${x.toFixed(1)},35)`);
+  requestAnimationFrame(loop);
+}
+updateUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

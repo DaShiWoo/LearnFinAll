@@ -130,6 +130,41 @@ data class VisualBucketItem(
 )
 
 @JsonClass(generateAdapter = true)
+data class VisualActor(
+    @Json(name = "id") val id: String = "",
+    @Json(name = "kind") val kind: String = "box",
+    @Json(name = "label") val label: String = "",
+    @Json(name = "value") val value: String = "",
+    @Json(name = "x") val x: Float = 0.5f,
+    @Json(name = "y") val y: Float = 0.5f,
+    @Json(name = "tone") val tone: String = "sky",
+    @Json(name = "scale") val scale: Float = 1f,
+    @Json(name = "crossed_out") val crossedOut: Boolean = false,
+    @Json(name = "badge") val badge: String? = null,
+    @Json(name = "pulse") val pulse: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class VisualEdge(
+    @Json(name = "from_id") val fromId: String = "",
+    @Json(name = "to_id") val toId: String = "",
+    @Json(name = "label") val label: String = "",
+    @Json(name = "packet_text") val packetText: String = "",
+    @Json(name = "tone") val tone: String = "sky",
+    @Json(name = "style") val style: String = "flow",
+    @Json(name = "packet_count") val packetCount: Int = 2,
+    @Json(name = "curved") val curved: Float = 0f
+)
+
+@JsonClass(generateAdapter = true)
+data class VisualCallout(
+    @Json(name = "text") val text: String = "",
+    @Json(name = "x") val x: Float = 0.5f,
+    @Json(name = "y") val y: Float = 0.16f,
+    @Json(name = "tone") val tone: String = "amber"
+)
+
+@JsonClass(generateAdapter = true)
 data class VisualStep(
     @Json(name = "step_no") val stepNo: Int = 1,
     @Json(name = "label") val label: String = "",
@@ -141,7 +176,19 @@ data class VisualStep(
     @Json(name = "rows") val rows: List<VisualGridRow> = emptyList(),
     @Json(name = "nodes") val nodes: List<VisualPipeNode> = emptyList(),
     @Json(name = "bars") val bars: List<VisualBarItem> = emptyList(),
-    @Json(name = "buckets") val buckets: List<VisualBucketItem> = emptyList()
+    @Json(name = "buckets") val buckets: List<VisualBucketItem> = emptyList(),
+    // v3 Native 2D Actor Stage choreography fields (optional, backwards-compatible)
+    @Json(name = "actors") val actors: List<VisualActor> = emptyList(),
+    @Json(name = "edges") val edges: List<VisualEdge> = emptyList(),
+    @Json(name = "callouts") val callouts: List<VisualCallout> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class VisualSandboxMode(
+    @Json(name = "id") val id: String = "",
+    @Json(name = "label") val label: String = "",
+    @Json(name = "description") val description: String = "",
+    @Json(name = "step") val step: VisualStep = VisualStep()
 )
 
 @JsonClass(generateAdapter = true)
@@ -151,7 +198,11 @@ data class VisualSpec(
     @Json(name = "title") val title: String = "",
     @Json(name = "subtitle") val subtitle: String? = null,
     @Json(name = "fatigue_default_step") val fatigueDefaultStep: Int = 0,
-    @Json(name = "steps") val steps: List<VisualStep> = emptyList()
+    @Json(name = "steps") val steps: List<VisualStep> = emptyList(),
+    // v3 Dual-Engine Visual Studio fields (offline bundled or JSON-imported SVG/HTML + native sandbox)
+    @Json(name = "artifact_asset") val artifactAsset: String? = null,
+    @Json(name = "artifact_html") val artifactHtml: String? = null,
+    @Json(name = "sandbox_modes") val sandboxModes: List<VisualSandboxMode> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)

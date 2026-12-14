@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --bg: #060B16; --card: #0E172A; --border: #1E293B;
+    --sky: #38BDF8; --emerald: #34D399; --amber: #FBBF24; --rose: #FB7185;
+    --text: #F8FAFC; --muted: #94A3B8;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  .wrap { display: flex; flex-direction: column; height: 100%; padding: 8px 10px 10px; gap: 8px; }
+  .stage-box { flex: 1; position: relative; border-radius: 14px; background: radial-gradient(circle at 30% 15%, rgba(56,189,248,0.12), transparent 55%), #070D1A; border: 1px solid #1E293B; overflow: hidden; }
+  svg { width: 100%; height: 100%; display: block; }
+  .controls { display: flex; flex-direction: column; gap: 7px; background: #0C1424; border: 1px solid #1E293B; border-radius: 12px; padding: 8px 10px; }
+  .pills { display: flex; gap: 6px; }
+  .pill { flex: 1; background: #131E33; color: var(--muted); border: 1px solid #26354F; border-radius: 9px; padding: 7px 6px; font-size: 11px; font-weight: 700; text-align: center; cursor: pointer; transition: all .18s; }
+  .pill.active { background: rgba(56,189,248,0.18); color: #E0F2FE; border-color: var(--sky); box-shadow: 0 0 12px rgba(56,189,248,0.22); }
+  .pill.warn.active { background: rgba(251,113,133,0.18); color: #FFE4E6; border-color: var(--rose); box-shadow: 0 0 12px rgba(251,113,133,0.25); }
+  .slider-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+  .slider-row strong { color: var(--emerald); font-size: 12px; min-width: 82px; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { flex: 1; accent-color: var(--sky); height: 22px; }
+  .stamp-anim { transform-box: fill-box; transform-origin: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage-box">
+    <svg id="svg" viewBox="0 0 420 252" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="1" fill="#1D2B45"/>
+        </pattern>
+        <filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect width="420" height="252" fill="url(#dots)"/>
+
+      <!-- Top Timeline Axis -->
+      <line x1="28" y1="26" x2="392" y2="26" stroke="#243452" stroke-width="3" stroke-linecap="round"/>
+      <line id="tlFill" x1="28" y1="26" x2="28" y2="26" stroke="#38BDF8" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="96" cy="26" r="5" fill="#0E172A" stroke="#38BDF8" stroke-width="2"/>
+      <text x="96" y="15" text-anchor="middle" fill="#94A3B8" font-size="9.5" font-weight="700">10 ЖОВТНЯ · 1-ША ПОДІЯ</text>
+      <circle cx="322" cy="26" r="5" fill="#0E172A" stroke="#34D399" stroke-width="2"/>
+      <text x="322" y="15" text-anchor="middle" fill="#94A3B8" font-size="9.5" font-weight="700">25 ЖОВТНЯ · 2-ГА ПОДІЯ</text>
+      <circle id="playhead" cx="28" cy="26" r="6" fill="#38BDF8" filter="url(#glow)"/>
+
+      <!-- Curved Animated Flow Paths -->
+      <path id="path1" d="M 84 95 Q 150 48 205 92" fill="none" stroke="#38BDF8" stroke-width="2.6" stroke-dasharray="6 5" opacity="0.85"/>
+      <path id="pathTax1" d="M 218 112 Q 218 152 218 176" fill="none" stroke="#FB7185" stroke-width="2.6" stroke-dasharray="200" stroke-dashoffset="200"/>
+      <path id="path2" d="M 336 95 Q 270 46 218 92" fill="none" stroke="#34D399" stroke-width="2.6" stroke-dasharray="6 5" opacity="0.45"/>
+      <path id="pathTax2" d="M 336 122 Q 305 182 260 198" fill="none" stroke="#FB7185" stroke-width="2.2" stroke-dasharray="5 5" opacity="0"/>
+
+      <!-- Actor 1: Client -->
+      <g transform="translate(22,68)">
+        <rect width="84" height="64" rx="12" fill="#0F1B33" stroke="#38BDF8" stroke-width="1.6"/>
+        <text x="42" y="24" text-anchor="middle" font-size="18">🤝</text>
+        <text x="42" y="42" text-anchor="middle" fill="#F8FAFC" font-size="10.5" font-weight="700">КЛІЄНТ</text>
+        <text id="clientVal" x="42" y="56" text-anchor="middle" fill="#7DD3FC" font-size="9.5" font-weight="700">1 200 000 ₴</text>
+      </g>
+
+      <!-- Actor 2: Bank / Company Center -->
+      <g transform="translate(164,66)">
+        <rect id="midRect" width="108" height="68" rx="13" fill="#0F1F2E" stroke="#34D399" stroke-width="1.8"/>
+        <text id="midIcon" x="54" y="25" text-anchor="middle" font-size="18">🏦</text>
+        <text id="midTitle" x="54" y="43" text-anchor="middle" fill="#F8FAFC" font-size="10.5" font-weight="700">БАНК (АВАНС)</text>
+        <text id="midVal" x="54" y="58" text-anchor="middle" fill="#34D399" font-size="10" font-weight="800">База 1 000 000 ₴</text>
+      </g>
+
+      <!-- Actor 3: Warehouse / Truck -->
+      <g transform="translate(314,68)">
+        <rect id="rightRect" width="84" height="64" rx="12" fill="#0F1B33" stroke="#64748B" stroke-width="1.5"/>
+        <text id="rightIcon" x="42" y="24" text-anchor="middle" font-size="18">📦</text>
+        <text id="rightTitle" x="42" y="42" text-anchor="middle" fill="#F8FAFC" font-size="10" font-weight="700">СКЛАД</text>
+        <text id="rightSub" x="42" y="56" text-anchor="middle" fill="#94A3B8" font-size="9" font-weight="700">25 жовт</text>
+      </g>
+
+      <!-- Actor 4: Tax Office (DPS) Bottom Center -->
+      <g id="taxGroup" transform="translate(132,174)">
+        <rect id="taxRect" width="172" height="62" rx="13" fill="#2A0E1C" stroke="#FB7185" stroke-width="1.8"/>
+        <text x="24" y="27" font-size="17">🏛️</text>
+        <text x="44" y="24" fill="#FFE4E6" font-size="10.5" font-weight="800">ДПС · ПДВ 20%</text>
+        <text id="taxVal" x="44" y="40" fill="#FB7185" font-size="13" font-weight="900">−200 000 ₴</text>
+        <text id="taxNote" x="44" y="54" fill="#FDA4AF" font-size="9" font-weight="600">Виникає на 1-шу подію!</text>
+      </g>
+
+      <!-- Moving Coin / Truck Packets -->
+      <g id="coin1" filter="url(#glow)">
+        <circle r="11" fill="#FBBF24" stroke="#FEF3C7" stroke-width="1.5"/>
+        <text y="4" text-anchor="middle" fill="#451A03" font-size="11" font-weight="900">₴</text>
+      </g>
+      <g id="truck2" opacity="0">
+        <rect x="-15" y="-11" width="30" height="22" rx="6" fill="#065F46" stroke="#34D399" stroke-width="1.4"/>
+        <text y="4" text-anchor="middle" font-size="12">🚚</text>
+      </g>
+
+      <!-- Floating Callout Badge -->
+      <g id="callout" transform="translate(210,152)">
+        <rect id="calloutBg" x="-112" y="-13" width="224" height="24" rx="12" fill="#0B192C" stroke="#38BDF8" stroke-width="1.2"/>
+        <text id="calloutTxt" y="3" text-anchor="middle" fill="#E0F2FE" font-size="10" font-weight="700">1-ша подія → реєструй ПН!</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="controls">
+    <div class="pills">
+      <div class="pill active" id="mAdv" onclick="setMode('advance')">1. Аванс першим</div>
+      <div class="pill" id="mShip" onclick="setMode('shipment')">2. Відвантаження</div>
+      <div class="pill warn" id="mTrap" onclick="setMode('trap')">3. Пастка ×2 ПДВ</div>
+    </div>
+    <div class="slider-row">
+      <span>Сума з ПДВ:</span>
+      <input type="range" id="amtSlider" min="120000" max="2400000" step="120000" value="1200000" oninput="onAmount(this.value)">
+      <strong id="amtLabel">1 200 000 ₴</strong>
+    </div>
+  </div>
+</div>
+
+<script>
+let mode = 'advance';
+let amount = 1200000;
+let playing = true;
+let speed = 1;
+let t = 0;
+
+function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₴'; }
+
+function updateNumbers() {
+  const base = amount / 1.2;
+  const vat = amount - base;
+  document.getElementById('amtLabel').textContent = fmt(amount);
+  document.getElementById('clientVal').textContent = fmt(amount);
+
+  if (mode === 'advance') {
+    document.getElementById('midIcon').textContent = '🏦';
+    document.getElementById('midTitle').textContent = 'БАНК (АВАНС 10-го)';
+    document.getElementById('midVal').textContent = 'База ' + fmt(base);
+    document.getElementById('rightIcon').textContent = '📦';
+    document.getElementById('rightTitle').textContent = 'ВІДВАНТАЖЕННЯ';
+    document.getElementById('rightSub').textContent = '2-га подія · 0 ₴ ПДВ';
+    document.getElementById('taxVal').textContent = '−' + fmt(vat);
+    document.getElementById('taxNote').textContent = 'ПН на 10 жовт (Аванс). 25-го = 0 ₴!';
+    document.getElementById('taxRect').setAttribute('stroke', '#FB7185');
+  } else if (mode === 'shipment') {
+    document.getElementById('midIcon').textContent = '📦';
+    document.getElementById('midTitle').textContent = 'ВІДВАНТ. (10-го)';
+    document.getElementById('midVal').textContent = 'Виручка ' + fmt(base);
+    document.getElementById('rightIcon').textContent = '🏦';
+    document.getElementById('rightTitle').textContent = 'ОПЛАТА 25-го';
+    document.getElementById('rightSub').textContent = '2-га подія · 0 ₴ ПДВ';
+    document.getElementById('taxVal').textContent = '−' + fmt(vat);
+    document.getElementById('taxNote').textContent = 'Грошей ще 0 ₴, а ПДВ вже винні ДПС!';
+    document.getElementById('taxRect').setAttribute('stroke', '#FBBF24');
+  } else {
+    document.getElementById('midIcon').textContent = '⚠️';
+    document.getElementById('midTitle').textContent = 'ПОМИЛКА БУХОБЛІКУ';
+    document.getElementById('midVal').textContent = 'Оплата + Накладна';
+    document.getElementById('rightIcon').textContent = '💥';
+    document.getElementById('rightTitle').textContent = 'ПОДВІЙНИЙ ПДВ!';
+    document.getElementById('rightSub').textContent = 'Зайва ПН 25-го!';
+    document.getElementById('taxVal').textContent = '−' + fmt(vat * 2) + ' ❌';
+    document.getElementById('taxNote').textContent = 'Переплата ' + fmt(vat) + ' через 2-гу подію!';
+    document.getElementById('taxRect').setAttribute('stroke', '#FB7185');
+  }
+}
+
+function setMode(m) {
+  mode = m; t = 0;
+  ['mAdv','mShip','mTrap'].forEach(id => document.getElementById(id).classList.remove('active'));
+  document.getElementById(m === 'advance' ? 'mAdv' : m === 'shipment' ? 'mShip' : 'mTrap').classList.add('active');
+  updateNumbers();
+}
+
+function onAmount(v) { amount = Number(v); updateNumbers(); }
+
+function quad(p0, p1, p2, u) {
+  const k = 1 - u;
+  return { x: k*k*p0.x + 2*k*u*p1.x + u*u*p2.x, y: k*k*p0.y + 2*k*u*p1.y + u*u*p2.y };
+}
+
+window.__finStageSync = function(stepIdx, isPlay, spd) {
+  playing = !!isPlay;
+  speed = Number(spd) || 1;
+  if (stepIdx === 0) setMode('advance');
+  else if (stepIdx === 1) setMode('shipment');
+  else if (stepIdx >= 2) setMode('trap');
+};
+
+let lastTs = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTs) / 1000);
+  lastTs = now;
+  if (playing) t = (t + dt * 0.24 * speed) % 1;
+
+  // Timeline progress
+  const px = 28 + 364 * t;
+  document.getElementById('tlFill').setAttribute('x2', px);
+  document.getElementById('playhead').setAttribute('cx', px);
+
+  // Phase 1 (0..0.48): First Event flight + Tax Stamp
+  const p1 = Math.min(1, t / 0.42);
+  const c1 = quad({x:84,y:95}, {x:150,y:44}, {x:205,y:92}, p1);
+  document.getElementById('coin1').setAttribute('transform', `translate(${c1.x.toFixed(1)},${c1.y.toFixed(1)})`);
+  document.getElementById('coin1').setAttribute('opacity', p1 < 0.98 ? '1' : '0.35');
+
+  const taxDraw = Math.max(0, Math.min(1, (t - 0.22) / 0.26));
+  document.getElementById('pathTax1').setAttribute('stroke-dashoffset', (200 * (1 - taxDraw)).toFixed(1));
+
+  // Phase 2 (0.50..0.95): Second Event flight
+  const p2 = Math.max(0, Math.min(1, (t - 0.50) / 0.40));
+  const c2 = quad({x:336,y:95}, {x:270,y:44}, {x:218,y:92}, p2);
+  document.getElementById('truck2').setAttribute('transform', `translate(${c2.x.toFixed(1)},${c2.y.toFixed(1)})`);
+  document.getElementById('truck2').setAttribute('opacity', t > 0.48 ? '1' : '0');
+  document.getElementById('path2').setAttribute('opacity', t > 0.48 ? '0.9' : '0.25');
+
+  // Trap extra tax beam on 2nd event
+  document.getElementById('pathTax2').setAttribute('opacity', (mode === 'trap' && t > 0.62) ? '0.95' : '0');
+
+  // Callout narration directly on the canvas
+  const callTxt = document.getElementById('calloutTxt');
+  const callBg = document.getElementById('calloutBg');
+  if (t < 0.46) {
+    callBg.setAttribute('stroke', mode === 'shipment' ? '#FBBF24' : '#38BDF8');
+    callTxt.textContent = mode === 'shipment'
+      ? '10 жовт: Товар поїхав → ПДВ вже нараховано!'
+      : '10 жовт: Зайшли гроші → 1-ша подія → ПН у ДПС!';
+  } else {
+    if (mode === 'trap') {
+      callBg.setAttribute('stroke', '#FB7185');
+      callTxt.textContent = '❌ ПОМИЛКА: Нарахували ПДВ вдруге на 2-гу подію!';
+    } else {
+      callBg.setAttribute('stroke', '#34D399');
+      callTxt.textContent = '✅ 25 жовт: 2-га подія закриває угоду — ПДВ = 0 ₴!';
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+updateNumbers();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

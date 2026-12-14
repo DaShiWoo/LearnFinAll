@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --bg:#060B16; --sky:#38BDF8; --emerald:#34D399; --amber:#FBBF24; --rose:#FB7185; --text:#F8FAFC; --muted:#94A3B8; }
+  * { box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  .wrap { display:flex; flex-direction:column; height:100%; padding:8px 10px 10px; gap:8px; }
+  .stage-box { flex:1; border-radius:14px; background:radial-gradient(circle at 65% 20%, rgba(251,113,133,0.12), transparent 55%), #070D1A; border:1px solid #1E293B; overflow:hidden; }
+  svg { width:100%; height:100%; display:block; }
+  .controls { display:flex; flex-direction:column; gap:7px; background:#0C1424; border:1px solid #1E293B; border-radius:12px; padding:8px 10px; }
+  .pills { display:flex; gap:6px; }
+  .pill { flex:1; background:#131E33; color:var(--muted); border:1px solid #26354F; border-radius:9px; padding:7px 6px; font-size:11px; font-weight:700; text-align:center; cursor:pointer; }
+  .pill.bad.active { background:rgba(251,113,133,0.2); color:#FFE4E6; border-color:var(--rose); }
+  .pill.good.active { background:rgba(52,211,153,0.2); color:#D1FAE5; border-color:var(--emerald); }
+  .slider-row { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted); }
+  .slider-row strong { color:var(--amber); font-size:12px; min-width:74px; text-align:right; }
+  input[type=range] { flex:1; accent-color:var(--rose); height:22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage-box">
+    <svg id="svg" viewBox="0 0 420 256" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <pattern id="g" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#1D2B45"/></pattern>
+        <filter id="glow"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect width="420" height="256" fill="url(#g)"/>
+
+      <!-- Left Table: Orders (1 row) -->
+      <g transform="translate(14,16)">
+        <text x="0" y="10" fill="#7DD3FC" font-size="9.5" font-weight="800">ORDERS (1 замовлення)</text>
+        <rect y="16" width="136" height="46" rx="10" fill="#0F1F36" stroke="#38BDF8" stroke-width="1.6"/>
+        <text x="10" y="34" fill="#F8FAFC" font-size="11" font-weight="800">#101 · Піца / B2B</text>
+        <text x="10" y="51" fill="#38BDF8" font-size="11" font-weight="800">Сума: 100 000 ₴</text>
+      </g>
+
+      <!-- Right Table: Payments (1..4 rows dynamically rendered) -->
+      <g transform="translate(248,16)">
+        <text id="payHeader" x="0" y="10" fill="#FBBF24" font-size="9.5" font-weight="800">PAYMENTS (2 оплати)</text>
+        <g id="payRows"></g>
+      </g>
+
+      <!-- Dynamic Bezier Fork Arrows -->
+      <g id="forkLines"></g>
+
+      <!-- Result Explosion Zone -->
+      <g transform="translate(14,152)">
+        <rect id="resFrame" width="392" height="92" rx="13" fill="#120A16" stroke="#FB7185" stroke-width="1.6"/>
+        <text id="resTitle" x="12" y="18" fill="#FDA4AF" font-size="10" font-weight="800">РЕЗУЛЬТАТ LEFT JOIN: РЯДОК #101 КЛОНУВАВСЯ!</text>
+        <text id="resSum" x="380" y="18" text-anchor="end" fill="#FB7185" font-size="11.5" font-weight="900">SUM = 200 000 ₴ ❌</text>
+        <g id="resRows" transform="translate(10,26)"></g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="controls">
+    <div class="pills">
+      <div class="pill bad active" id="btnRaw" onclick="setFixed(false)">❌ Сирий LEFT JOIN (×N)</div>
+      <div class="pill good" id="btnFix" onclick="setFixed(true)">✅ GROUP BY перед JOIN</div>
+    </div>
+    <div class="slider-row">
+      <span>Оплат за #101:</span>
+      <input type="range" id="cntSlider" min="1" max="4" step="1" value="2" oninput="setCount(this.value)">
+      <strong id="cntLbl">2 транші</strong>
+    </div>
+  </div>
+</div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+let fixed = false;
+let payCount = 2;
+let playing = true;
+let speed = 1;
+let t = 0;
+
+function el(tag, attrs, text) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₴'; }
+
+function rebuild() {
+  const payRows = document.getElementById('payRows');
+  const forkLines = document.getElementById('forkLines');
+  const resRows = document.getElementById('resRows');
+  payRows.innerHTML = ''; forkLines.innerHTML = ''; resRows.innerHTML = '';
+
+  const perPay = Math.round(100000 / payCount);
+  document.getElementById('cntLbl').textContent = payCount + (payCount === 1 ? ' транш' : ' транші');
+
+  if (fixed) {
+    document.getElementById('payHeader').textContent = 'GROUP BY order_id (1 рядок ✅)';
+    document.getElementById('payHeader').setAttribute('fill', '#34D399');
+    payRows.appendChild(el('rect', { y:16, width:156, height:46, rx:10, fill:'#09261E', stroke:'#34D399', 'stroke-width':1.6 }));
+    payRows.appendChild(el('text', { x:10, y:34, fill:'#ECFDF5', 'font-size':10.5, 'font-weight':800 }, '#101 · SUM(' + payCount + ' оплат)'));
+    payRows.appendChild(el('text', { x:10, y:50, fill:'#34D399', 'font-size':10.5, 'font-weight':800 }, 'Оплачено: 100 000 ₴'));
+
+    forkLines.appendChild(el('path', {
+      id:'beam0', d:'M 150 55 C 195 55, 205 55, 248 55',
+      fill:'none', stroke:'#34D399', 'stroke-width':3, 'stroke-dasharray':'6 4'
+    }));
+    forkLines.appendChild(el('circle', { id:'dot0', r:5.5, fill:'#34D399', filter:'url(#glow)' }));
+
+    document.getElementById('resFrame').setAttribute('stroke', '#34D399');
+    document.getElementById('resFrame').setAttribute('fill', '#071C17');
+    document.getElementById('resTitle').setAttribute('fill', '#6EE7B7');
+    document.getElementById('resTitle').textContent = '1-до-1 ЗІБРАНО ЧИСТО · ЖОДНИХ ДУБЛІВ!';
+    document.getElementById('resSum').setAttribute('fill', '#34D399');
+    document.getElementById('resSum').textContent = 'SUM = 100 000 ₴ ✅';
+
+    const g = el('g', { id:'resRow0' });
+    g.appendChild(el('rect', { width:372, height:32, rx:8, fill:'#0D3226', stroke:'#34D399', 'stroke-width':1.3 }));
+    g.appendChild(el('text', { x:12, y:20, fill:'#ECFDF5', 'font-size':11, 'font-weight':700 }, '#101  |  Замовлення: 100 000 ₴  |  Оплачено: 100 000 ₴'));
+    resRows.appendChild(g);
+    return;
+  }
+
+  document.getElementById('payHeader').textContent = 'PAYMENTS (' + payCount + ' рядки на #101)';
+  document.getElementById('payHeader').setAttribute('fill', '#FBBF24');
+
+  const rowH = payCount <= 2 ? 32 : 24;
+  const gap = payCount <= 2 ? 7 : 5;
+
+  for (let i = 0; i < payCount; i++) {
+    const y = 16 + i * (rowH + gap);
+    payRows.appendChild(el('rect', { y, width:156, height:rowH, rx:8, fill:'#1B1726', stroke: i === 0 ? '#38BDF8' : '#FB7185', 'stroke-width':1.4 }));
+    payRows.appendChild(el('text', { x:10, y: y + rowH*0.64, fill:'#F8FAFC', 'font-size':10, 'font-weight':700 },
+      `#101 · Транш ${i+1}: ${fmt(perPay)}`));
+
+    const endY = 16 + y + rowH/2;
+    const d = `M 150 55 C 195 55, 200 ${endY}, 248 ${endY}`;
+    forkLines.appendChild(el('path', {
+      id:'beam'+i, d, fill:'none', stroke: i === 0 ? '#38BDF8' : '#FB7185',
+      'stroke-width':2.4, 'stroke-dasharray':'5 4'
+    }));
+    forkLines.appendChild(el('circle', { id:'dot'+i, r:5, fill: i === 0 ? '#38BDF8' : '#FB7185', filter:'url(#glow)' }));
+  }
+
+  const exploded = 100000 * payCount;
+  const bad = payCount > 1;
+  document.getElementById('resFrame').setAttribute('stroke', bad ? '#FB7185' : '#34D399');
+  document.getElementById('resFrame').setAttribute('fill', bad ? '#1C0B15' : '#071C17');
+  document.getElementById('resTitle').setAttribute('fill', bad ? '#FDA4AF' : '#6EE7B7');
+  document.getElementById('resTitle').textContent = bad
+    ? `ВИБУХ ×${payCount}: РЯДОК #101 СКОПІЮВАВСЯ ${payCount} РАЗИ!`
+    : '1 ОПЛАТА = 1 РЯДОК (ПОКИ ЩО ЧИСТО)';
+  document.getElementById('resSum').setAttribute('fill', bad ? '#FB7185' : '#34D399');
+  document.getElementById('resSum').textContent = `SUM = ${fmt(exploded)} ${bad ? '❌' : '✅'}`;
+
+  const rh = payCount <= 2 ? 26 : 14.5;
+  const rg = payCount <= 2 ? 6 : 2.5;
+  for (let i = 0; i < payCount; i++) {
+    const g = el('g', { id:'resRow'+i, transform:`translate(0,${i*(rh+rg)})`, opacity:'0' });
+    g.appendChild(el('rect', { width:372, height:rh, rx:6, fill: i===0 ? '#112238' : '#3B0F23', stroke: i===0 ? '#38BDF8' : '#FB7185', 'stroke-width':1.1 }));
+    g.appendChild(el('text', { x:10, y: rh*0.72, fill:'#F8FAFC', 'font-size': payCount > 2 ? 8.8 : 10, 'font-weight':700 },
+      `#101 · 100 000 ₴  +  Транш ${i+1} (${fmt(perPay)})  ${i > 0 ? '← ДУБЛЬ!' : ''}`));
+    resRows.appendChild(g);
+  }
+}
+
+function setFixed(v) {
+  fixed = v; t = 0;
+  document.getElementById('btnRaw').classList.toggle('active', !v);
+  document.getElementById('btnFix').classList.toggle('active', v);
+  rebuild();
+}
+function setCount(v) { payCount = Number(v); t = 0; rebuild(); }
+
+window.__finStageSync = function(stepIdx, isPlay, spd) {
+  playing = !!isPlay; speed = Number(spd) || 1;
+  if (stepIdx === 0) { payCount = 1; document.getElementById('cntSlider').value = 1; setFixed(false); }
+  else if (stepIdx === 1) { payCount = 2; document.getElementById('cntSlider').value = 2; setFixed(false); }
+  else if (stepIdx >= 2) { payCount = 2; document.getElementById('cntSlider').value = 2; setFixed(true); }
+};
+
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (playing) t = (t + dt * 0.34 * speed) % 1;
+
+  const n = fixed ? 1 : payCount;
+  for (let i = 0; i < n; i++) {
+    const path = document.getElementById('beam'+i);
+    const dot = document.getElementById('dot'+i);
+    const row = document.getElementById('resRow'+i);
+    if (path && dot) {
+      const len = path.getTotalLength();
+      const u = (t + i * 0.14) % 1;
+      const pt = path.getPointAtLength(len * u);
+      dot.setAttribute('cx', pt.x.toFixed(1));
+      dot.setAttribute('cy', pt.y.toFixed(1));
+    }
+    if (row) {
+      const show = Math.min(1, Math.max(0, (t - i * 0.12) * 3.2));
+      row.setAttribute('opacity', fixed ? '1' : Math.max(0.28, show).toFixed(2));
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+rebuild();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

@@ -695,42 +695,19 @@ private fun StepOneEli5(
     onNext: () -> Unit
 ) {
     val eli5 = lesson.eli5
+    var showFullStoryText by remember(lesson.id, isFatigue) {
+        mutableStateOf(lesson.visualSpec == null)
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Lightbulb,
-                contentDescription = null,
-                tint = Emerald400,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = "ЯК ДЛЯ 5-РІЧНОГО",
-                style = MaterialTheme.typography.labelSmall,
-                color = Emerald400,
-                fontWeight = FontWeight.Bold
+        if (lesson.visualSpec != null) {
+            VisualExplainerCard(
+                spec = lesson.visualSpec,
+                isFatigueMode = isFatigue
             )
         }
 
         if (eli5 != null) {
-            Text(
-                text = eli5.analogyTitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = TextPrimary
-            )
-            Text(
-                text = eli5.story,
-                style = MaterialTheme.typography.bodyLarge,
-                color = TextSecondary
-            )
-            if (lesson.visualSpec != null) {
-                VisualExplainerCard(
-                    spec = lesson.visualSpec,
-                    isFatigueMode = isFatigue
-                )
-            }
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = EmeraldContainer.copy(alpha = 0.72f),
@@ -743,12 +720,23 @@ private fun StepOneEli5(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text(
-                        text = "ОДНЕ ПРАВИЛО ЗАМІСТЬ ЛЕКЦІЇ",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Emerald400,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lightbulb,
+                            contentDescription = null,
+                            tint = Emerald400,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "ОДНЕ ПРАВИЛО ЗАМІСТЬ ЛЕКЦІЇ",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Emerald400,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     Text(
                         text = eli5.oneRule,
                         style = MaterialTheme.typography.bodyLarge,
@@ -757,13 +745,59 @@ private fun StepOneEli5(
                     )
                 }
             }
-        } else {
-            if (lesson.visualSpec != null) {
-                VisualExplainerCard(
-                    spec = lesson.visualSpec,
-                    isFatigueMode = isFatigue
-                )
+
+            // Full text analogy stays accessible on tap without cluttering the phone screen on launch
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Slate850,
+                border = BorderStroke(1.dp, Slate700),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { showFullStoryText = !showFullStoryText }
+                    .testTag("eli5_story_toggle")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ТЕКСТОВА АНАЛОГІЯ (ДЛЯ ЧИТАННЯ)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Sky300,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = eli5.analogyTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimary
+                            )
+                        }
+                        Text(
+                            text = if (showFullStoryText) "Згорнути ▲" else "Читати ▼",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Sky400,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (showFullStoryText) {
+                        Text(
+                            text = eli5.story,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary
+                        )
+                    }
+                }
             }
+        } else {
             // Safe fallback to TL;DR for v1 imported lessons without ELI5 block
             Surface(
                 shape = RoundedCornerShape(14.dp),

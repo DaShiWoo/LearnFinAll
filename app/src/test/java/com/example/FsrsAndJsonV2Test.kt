@@ -477,45 +477,72 @@ class FsrsAndJsonV2Test {
     }
 
     @Test
-    fun `visual_spec v2_2 parses all 5 validated archetypes cleanly across seed and bundled lessons`() {
+    fun `visual_spec schema v2 parses multi-scene mini-videos across all 19 lessons`() {
         val assetFile = java.io.File("src/main/assets/ua_lessons_v2.json")
         val listType = com.squareup.moshi.Types.newParameterizedType(List::class.java, Lesson::class.java)
         val listAdapter = moshi.adapter<List<Lesson>>(listType).lenient()
-        val allLessons = (SeedLessons.wave1Lessons + listAdapter.fromJson(assetFile.readText(Charsets.UTF_8))!!)
-            .associateBy { it.id }
+        val bundledLessons = listAdapter.fromJson(assetFile.readText(Charsets.UTF_8))!!
+        val sampleLessons = listAdapter.fromJson(SeedLessons.sampleImportJson)!!
+        val allLessonsList = SeedLessons.wave1Lessons + bundledLessons + sampleLessons
+        assertEquals(19, allLessonsList.size)
 
-        val sqlJoin = allLessons.getValue("sql_003_left_join").visualSpec
-        assertNotNull(sqlJoin)
-        assertEquals("grid_xray", sqlJoin!!.archetype)
-        assertEquals(2, sqlJoin.steps.size)
-        assertEquals(1, sqlJoin.fatigueDefaultStep)
-        assertTrue(sqlJoin.steps[0].rows.isNotEmpty())
+        val supportedArchetypes = setOf(
+            "swimlane_race",
+            "grid_xray",
+            "pipeline_flow",
+            "bar_delta",
+            "ledger_split",
+            "actor_stage",
+            "artifact"
+        )
 
-        val vat = allLessons.getValue("ua_fin_001_vat_first_event").visualSpec
-        assertNotNull(vat)
-        assertEquals("swimlane_race", vat!!.archetype)
-        assertEquals(2, vat.steps.size)
-        assertEquals(3, vat.steps[0].lanes.size)
+        allLessonsList.forEach { lesson ->
+            val spec = lesson.visualSpec
+            assertNotNull("Expected mini-video visual_spec on ${lesson.id}", spec)
+            assertTrue("Expected schema_version >= 2 on ${lesson.id}", spec!!.schemaVersion >= 2)
+            assertTrue("Unsupported archetype ${spec.archetype} on ${lesson.id}", spec.archetype in supportedArchetypes)
+            assertTrue("Blank visual title on ${lesson.id}", spec.title.isNotBlank())
+            assertTrue("Mini-video must have >= 2 scenes on ${lesson.id}", spec.steps.size >= 2)
+            spec.steps.forEachIndexed { idx, step ->
+                assertTrue("Blank label in scene $idx of ${lesson.id}", step.label.isNotBlank())
+                assertTrue("Blank caption in scene $idx of ${lesson.id}", step.caption.isNotBlank())
+                when (spec.archetype) {
+                    "swimlane_race" -> assertTrue("Missing lanes in scene $idx of ${lesson.id}", step.lanes.isNotEmpty())
+                    "grid_xray" -> {
+                        assertTrue("Missing columns in scene $idx of ${lesson.id}", step.columns.isNotEmpty())
+                        assertTrue("Missing rows in scene $idx of ${lesson.id}", step.rows.isNotEmpty())
+                    }
+                    "pipeline_flow" -> assertTrue("Missing nodes in scene $idx of ${lesson.id}", step.nodes.isNotEmpty())
+                    "bar_delta" -> assertTrue("Missing bars in scene $idx of ${lesson.id}", step.bars.isNotEmpty())
+                    "ledger_split" -> assertTrue("Missing buckets in scene $idx of ${lesson.id}", step.buckets.isNotEmpty())
+                    "actor_stage" -> assertTrue("Missing actors in scene $idx of ${lesson.id}", step.actors.isNotEmpty())
+                }
+            }
+        }
 
-        val consolidation = allLessons.getValue("ua_fin_002_tov_fop_consolidation").visualSpec
-        assertNotNull(consolidation)
-        assertEquals("ledger_split", consolidation!!.archetype)
-        assertEquals(2, consolidation.steps.size)
-        assertTrue(consolidation.steps[0].buckets.isNotEmpty())
+        val allLessons = allLessonsList.associateBy { it.id }
 
-        val folding = allLessons.getValue("ua_pq_006_edrpou_query_folding").visualSpec
-        assertNotNull(folding)
-        assertEquals("pipeline_flow", folding!!.archetype)
-        assertEquals(2, folding.steps.size)
-        assertEquals(3, folding.steps[0].nodes.size)
+        val sqlJoin = allLessons.getValue("sql_003_left_join").visualSpec!!
+        assertEquals("grid_xray", sqlJoin.archetype)
+        assertEquals(4, sqlJoin.steps.size)
 
-        val fifo = allLessons.getValue("ua_fin_004_fifo_vs_avg").visualSpec
-        assertNotNull(fifo)
-        assertEquals("bar_delta", fifo!!.archetype)
-        assertEquals(1, fifo.steps.size)
-        assertEquals(2, fifo.steps[0].bars.size)
-        assertEquals(28000f, fifo.steps[0].bars[0].value, 0.01f)
-        assertEquals(24000f, fifo.steps[0].bars[1].value, 0.01f)
+        val vat = allLessons.getValue("ua_fin_001_vat_first_event").visualSpec!!
+        assertEquals("swimlane_race", vat.archetype)
+        assertEquals(3, vat.steps.size)
+
+        val consolidation = allLessons.getValue("ua_fin_002_tov_fop_consolidation").visualSpec!!
+        assertEquals("ledger_split", consolidation.archetype)
+        assertEquals(3, consolidation.steps.size)
+
+        val folding = allLessons.getValue("ua_pq_006_edrpou_query_folding").visualSpec!!
+        assertEquals("pipeline_flow", folding.archetype)
+        assertEquals(3, folding.steps.size)
+
+        val fifo = allLessons.getValue("ua_fin_004_fifo_vs_avg").visualSpec!!
+        assertEquals("bar_delta", fifo.archetype)
+        assertEquals(3, fifo.steps.size)
+        assertEquals(28000f, fifo.steps[1].bars[0].value, 0.01f)
+        assertEquals(24000f, fifo.steps[1].bars[1].value, 0.01f)
     }
 
     @Test
@@ -560,5 +587,111 @@ class FsrsAndJsonV2Test {
         assertEquals("future_3d_cube", futureLesson.visualSpec!!.archetype)
         assertEquals(1, futureLesson.visualSpec!!.steps.size)
     }
+
+    @Test
+    fun `cinema motion odometer and adaptive metro pacing stay mathematically clean`() {
+        assertEquals("0 грн", com.example.ui.visuals.animateOdometerText("28 000 грн", 0f))
+        assertEquals("28 000 грн", com.example.ui.visuals.animateOdometerText("28 000 грн", 1f))
+        assertEquals("+1 200 000 грн", com.example.ui.visuals.animateOdometerText("+1 200 000 грн", 1f))
+        assertEquals("30,0%", com.example.ui.visuals.animateOdometerText("30,0%", 1f))
+        assertTrue(com.example.ui.visuals.animateOdometerText("30,0%", 0.5f).endsWith("%"))
+        assertEquals("Без чисел", com.example.ui.visuals.animateOdometerText("Без чисел", 0.5f))
+
+        assertEquals(0f, com.example.ui.visuals.scenePhase(0.1f, 0.2f, 0.8f), 1e-4f)
+        assertEquals(0.5f, com.example.ui.visuals.scenePhase(0.5f, 0.2f, 0.8f), 1e-4f)
+        assertEquals(1f, com.example.ui.visuals.scenePhase(0.95f, 0.2f, 0.8f), 1e-4f)
+
+        val shortDur = com.example.ui.visuals.computeSceneDurationMs("Короткий підпис", 1.0f)
+        val longDur = com.example.ui.visuals.computeSceneDurationMs(
+            "Довгий детальний підпис із поясненням механіки ПДВ першої події для втомленого мозку в метро.",
+            1.0f
+        )
+        assertTrue("Commuter pacing must be >= 5.8s for comfortable reading", shortDur >= 5800)
+        assertTrue("Longer captions must allocate more reading time", longDur > shortDur)
+    }
+
+    @Test
+    fun `artifact html sanitizer blocks untrusted vectors enforces strict CSP and confines asset paths`() {
+        val malicious = """
+            <html><head>
+              <base href="https://evil.test/">
+              <meta http-equiv="refresh" content="0;url=https://evil.test">
+              <meta http-equiv="Content-Security-Policy" content="default-src *">
+              <link rel="stylesheet" href="https://evil.test/a.css">
+              <script src="https://evil.test/steal.js"></script>
+            </head><body>
+              <iframe src="https://evil.test"></iframe>
+              <object data="https://evil.test/x"></object>
+              <embed src="https://evil.test/y">
+              <svg><circle cx="10" cy="10" r="8"/></svg>
+            </body></html>
+        """.trimIndent()
+
+        val doc = com.example.ui.visuals.ArtifactHtmlSanitizer.buildSandboxedDocument(malicious)
+        assertNotNull(doc)
+        val safe = doc!!
+        assertTrue(safe.contains("default-src 'none'"))
+        assertTrue(safe.contains("connect-src 'none'"))
+        assertFalse("Must strip iframe", safe.contains("<iframe", ignoreCase = true))
+        assertFalse("Must strip base", safe.contains("<base", ignoreCase = true))
+        assertFalse("Must strip external script src", safe.contains("steal.js"))
+        assertFalse("Must strip external link href", safe.contains("a.css"))
+        assertFalse("Must strip meta refresh", safe.contains("http-equiv=\"refresh\"", ignoreCase = true))
+        assertFalse("Must strip competing CSP", safe.contains("default-src *"))
+        assertTrue("Must preserve inline SVG content", safe.contains("<svg>"))
+
+        // Size limit check
+        val oversized = "a".repeat(com.example.ui.visuals.ArtifactHtmlSanitizer.MAX_ARTIFACT_BYTES + 10)
+        assertNull(com.example.ui.visuals.ArtifactHtmlSanitizer.buildSandboxedDocument(oversized))
+
+        // Path traversal confinement check
+        assertTrue(com.example.ui.visuals.ArtifactHtmlSanitizer.isSafeBundledAssetPath("artifacts/vat_first_event.html"))
+        assertFalse(com.example.ui.visuals.ArtifactHtmlSanitizer.isSafeBundledAssetPath("../AndroidManifest.xml"))
+        assertFalse(com.example.ui.visuals.ArtifactHtmlSanitizer.isSafeBundledAssetPath("/etc/passwd"))
+        assertFalse(com.example.ui.visuals.ArtifactHtmlSanitizer.isSafeBundledAssetPath("artifacts/nested/bad.html"))
+
+        // Offline WebView request gate check
+        assertTrue(com.example.ui.visuals.isAllowedSandboxRequest(isForMainFrame = true, scheme = "data"))
+        assertFalse(com.example.ui.visuals.isAllowedSandboxRequest(isForMainFrame = false, scheme = "data"))
+        assertFalse(com.example.ui.visuals.isAllowedSandboxRequest(isForMainFrame = true, scheme = "https"))
+        assertFalse(com.example.ui.visuals.isAllowedSandboxRequest(isForMainFrame = true, scheme = "http"))
+        assertFalse(com.example.ui.visuals.isAllowedSandboxRequest(isForMainFrame = true, scheme = "file"))
+        assertFalse(com.example.ui.visuals.isAllowedSandboxRequest(isForMainFrame = true, scheme = "content"))
+    }
+
+    @Test
+    fun `every bundled lesson resolves an existing artifact asset and compiles into valid 2D actors`() {
+        val assetJsonFile = java.io.File("src/main/assets/ua_lessons_v2.json")
+        val resolvedAssetFile = if (assetJsonFile.exists()) assetJsonFile else java.io.File("app/src/main/assets/ua_lessons_v2.json")
+        val assetsRoot = resolvedAssetFile.parentFile!!
+
+        val listType = com.squareup.moshi.Types.newParameterizedType(List::class.java, Lesson::class.java)
+        val listAdapter = moshi.adapter<List<Lesson>>(listType)
+        val assetLessons = listAdapter.fromJson(resolvedAssetFile.readText()).orEmpty()
+        val sampleLessons = listAdapter.fromJson(SeedLessons.sampleImportJson).orEmpty()
+
+        val allLessons = SeedLessons.wave1Lessons + assetLessons + sampleLessons
+        assertTrue("Expected at least 18 lessons", allLessons.size >= 18)
+
+        allLessons.forEach { lesson ->
+            val spec = lesson.visualSpec
+            assertNotNull("Lesson ${lesson.id} must have visualSpec", spec)
+            val resolvedAsset = com.example.ui.visuals.resolveArtifactAssetForSpec(spec!!)
+            assertTrue("Asset path $resolvedAsset must pass confinement", com.example.ui.visuals.ArtifactHtmlSanitizer.isSafeBundledAssetPath(resolvedAsset))
+            assertTrue(
+                "Bundled artifact $resolvedAsset for ${lesson.id} must exist on disk",
+                java.io.File(assetsRoot, resolvedAsset).exists()
+            )
+            spec.steps.forEach { step ->
+                val compiled = com.example.ui.visuals.compileStepToActorScene(step)
+                assertTrue("Lesson ${lesson.id} step ${step.stepNo} must produce >= 1 actor", compiled.actors.isNotEmpty())
+                compiled.actors.forEach { actor ->
+                    assertTrue("Actor x out of range in ${lesson.id}", actor.x in 0f..1f)
+                    assertTrue("Actor y out of range in ${lesson.id}", actor.y in 0f..1f)
+                }
+            }
+        }
+    }
 }
+
 

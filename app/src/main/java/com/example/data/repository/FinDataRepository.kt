@@ -161,9 +161,9 @@ class FinDataRepository(
                 if (existing == null) {
                     newAssetEntities += normalized.toEntity()
                 } else if (!existing.isCustom && normalized.visualSpec != null) {
-                    // Refresh non-custom bundled lessons when visual_spec was previously null (preserving progress & streak)
+                    // Refresh non-custom bundled lessons whenever visual_spec was added or upgraded (preserving progress & streak)
                     val existingLesson = runCatching { lessonAdapter.fromJson(existing.payloadJson) }.getOrNull()
-                    if (existingLesson?.visualSpec == null) {
+                    if (existingLesson?.visualSpec != normalized.visualSpec) {
                         updatedVisualSpecEntities += normalized.toEntity()
                     }
                 }

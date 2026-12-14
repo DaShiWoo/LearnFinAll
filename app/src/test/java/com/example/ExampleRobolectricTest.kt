@@ -107,6 +107,27 @@ class ExampleRobolectricTest {
       assertEquals("Custom Existing Title", existing?.title)
       assertTrue(allLessons.any { it.id == "boss_w1_quarterly_audit" })
       assertTrue(allLessons.any { it.id == "ua_1c_005_sql_year_offset" })
+
+      // Now verify a non-custom bundled lesson without visual_spec gets upgraded automatically
+      db.lessonDao().upsertLessons(
+        listOf(
+          LessonEntity(
+            id = "ua_1c_005_sql_year_offset",
+            title = "Old 1C Title",
+            module = "MS SQL",
+            wave = 1,
+            orderIndex = 8,
+            fatigueFriendly = true,
+            cognitiveLoad = 2,
+            isCustom = false,
+            payloadJson = """{"id":"ua_1c_005_sql_year_offset","title":"Old 1C Title","module":"MS SQL","tldr":"Old"}"""
+          )
+        )
+      )
+      repo.initializeIfNeeded()
+      val upgraded = db.lessonDao().getLessonById("ua_1c_005_sql_year_offset")!!
+      assertTrue(upgraded.payloadJson.contains("\"visual_spec\""))
+      assertTrue(upgraded.payloadJson.contains("\"schema_version\":2"))
     } finally {
       db.close()
     }

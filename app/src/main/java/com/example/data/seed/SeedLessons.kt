@@ -11,9 +11,18 @@ import com.example.data.model.FreeRecallChallenge
 import com.example.data.model.Lesson
 import com.example.data.model.ScenarioOption
 import com.example.data.model.ScenarioQuestion
+import com.example.data.model.VisualActor
+import com.example.data.model.VisualBarItem
+import com.example.data.model.VisualBucketItem
+import com.example.data.model.VisualCallout
+import com.example.data.model.VisualEdge
 import com.example.data.model.VisualGridRow
+import com.example.data.model.VisualLane
+import com.example.data.model.VisualPipeNode
+import com.example.data.model.VisualSandboxMode
 import com.example.data.model.VisualSpec
 import com.example.data.model.VisualStep
+import com.example.data.model.VisualToken
 
 object SeedLessons {
 
@@ -111,33 +120,109 @@ LEFT JOIN payments_agg p
                 )
             ),
             visualSpec = VisualSpec(
-                schemaVersion = 1,
+                schemaVersion = 3,
                 archetype = "grid_xray",
-                title = "LEFT JOIN Fan-out vs CTE GROUP BY",
-                subtitle = "Замовлення #105 (100к) + 2 оплати (60к, 40к)",
+                title = "Як LEFT JOIN малює фейкову виручку ×2",
+                subtitle = "1 піца за 500 грн (100к у B2B), але оплачена двома переказами",
                 fatigueDefaultStep = 1,
+                artifactAsset = "artifacts/join_explosion.html",
+                sandboxModes = listOf(
+                    VisualSandboxMode(
+                        id = "raw_join",
+                        label = "❌ Сирий LEFT JOIN",
+                        description = "1 замовлення множиться на 2 оплати",
+                        step = VisualStep(
+                            stepNo = 2,
+                            label = "Сирий LEFT JOIN (×2)",
+                            caption = "Без попереднього GROUP BY чек #105 клонується на кожен платіж → фейкові 200 000 грн!",
+                            metricBadge = "SUM = 200 000 грн ❌",
+                            metricTone = "rose",
+                            actors = listOf(
+                                VisualActor(id = "ord", kind = "invoice", label = "Orders #105", value = "100 000 грн", x = 0.18f, y = 0.50f, tone = "sky"),
+                                VisualActor(id = "p1", kind = "alert", label = "Дубль #105 (ч.1)", value = "100 000 грн", x = 0.80f, y = 0.28f, tone = "rose", pulse = true, badge = "+60к оплата"),
+                                VisualActor(id = "p2", kind = "alert", label = "Дубль #105 (ч.2)", value = "100 000 грн", x = 0.80f, y = 0.74f, tone = "rose", pulse = true, badge = "+40к оплата")
+                            ),
+                            edges = listOf(
+                                VisualEdge(fromId = "ord", toId = "p1", tone = "rose", style = "split", packetCount = 3, curved = -0.22f),
+                                VisualEdge(fromId = "ord", toId = "p2", tone = "rose", style = "split", packetCount = 3, curved = 0.22f)
+                            ),
+                            callouts = listOf(
+                                VisualCallout(text = "ВИБУХ ×2: SUM = 200 000 грн ❌", x = 0.5f, y = 0.08f, tone = "rose")
+                            )
+                        )
+                    ),
+                    VisualSandboxMode(
+                        id = "cte_fix",
+                        label = "✅ CTE GROUP BY",
+                        description = "Згортаємо оплати 1:1 до JOIN",
+                        step = VisualStep(
+                            stepNo = 4,
+                            label = "Фікс через CTE 1:1",
+                            caption = "Спершу згортаємо Payments у 1 рядок (SUM = 100к), а потім робимо JOIN 1:1 — сума точна!",
+                            metricBadge = "Чесно = 100 000 грн ✅",
+                            metricTone = "emerald",
+                            actors = listOf(
+                                VisualActor(id = "ord", kind = "invoice", label = "Orders #105", value = "100 000 грн", x = 0.18f, y = 0.52f, tone = "sky"),
+                                VisualActor(id = "cte", kind = "filter", label = "CTE GROUP BY", value = "1 рядок (100к)", x = 0.52f, y = 0.52f, tone = "emerald"),
+                                VisualActor(id = "res", kind = "shield", label = "Чистий звіт", value = "100 000 грн", x = 0.84f, y = 0.52f, tone = "emerald", pulse = true)
+                            ),
+                            edges = listOf(
+                                VisualEdge(fromId = "ord", toId = "cte", tone = "sky", style = "flow", packetCount = 2),
+                                VisualEdge(fromId = "cte", toId = "res", tone = "emerald", style = "flow", packetCount = 2)
+                            ),
+                            callouts = listOf(
+                                VisualCallout(text = "1:1 JOIN · Жодного дубля ✅", x = 0.5f, y = 0.08f, tone = "emerald")
+                            )
+                        )
+                    )
+                ),
                 steps = listOf(
                     VisualStep(
                         stepNo = 1,
-                        label = "Прямий JOIN ❌",
-                        caption = "2 оплати роздвоїли рядок #105 → SUM() завищено вдвічі!",
-                        metricBadge = "SUM: 200 000 грн (×2!)",
-                        metricTone = "rose",
-                        columns = listOf("Замовл.", "Сума", "Оплата"),
+                        label = "Сцена 1 · До JOIN",
+                        caption = "Маємо 1 замовлення #105 на 100 000 грн (Orders) і 2 часткові оплати по 60к та 40к у таблиці Payments.",
+                        metricBadge = "Чек #105 = 100 000 грн",
+                        metricTone = "sky",
+                        columns = listOf("Таблиця", "Запис", "Сума"),
                         rows = listOf(
-                            VisualGridRow(cells = listOf("#105", "100 000", "60 000"), tone = "rose", tag = "ДУБЛЬ"),
-                            VisualGridRow(cells = listOf("#105", "100 000", "40 000"), tone = "rose", tag = "ДУБЛЬ")
+                            VisualGridRow(cells = listOf("Orders", "#105", "100 000 грн"), tone = "sky", tag = "1 ЧЕК"),
+                            VisualGridRow(cells = listOf("Payments", "#105 (ч.1)", "60 000 грн"), tone = "amber", tag = "ПЛАТІЖ 1"),
+                            VisualGridRow(cells = listOf("Payments", "#105 (ч.2)", "40 000 грн"), tone = "amber", tag = "ПЛАТІЖ 2")
                         )
                     ),
                     VisualStep(
                         stepNo = 2,
-                        label = "CTE + GROUP BY ✅",
-                        caption = "Оплати згорнуті до 1 рядка на ключ → сума точна.",
-                        metricBadge = "SUM: 100 000 грн",
-                        metricTone = "emerald",
-                        columns = listOf("Замовл.", "Сума", "Оплач."),
+                        label = "Сцена 2 · Пастка ❌",
+                        caption = "Прямий LEFT JOIN шукає всі збіги справа: до кожного з 2 платежів приклеюється копія чека на 100 000 грн!",
+                        metricBadge = "SUM = 200 000 грн (×2!)",
+                        metricTone = "rose",
+                        columns = listOf("Замовл.", "Сума чека", "Оплата"),
                         rows = listOf(
-                            VisualGridRow(cells = listOf("#105", "100 000", "100 000"), tone = "emerald", tag = "1:1 OK")
+                            VisualGridRow(cells = listOf("#105", "100 000", "60 000"), tone = "rose", tag = "ДУБЛЬ ×1"),
+                            VisualGridRow(cells = listOf("#105", "100 000", "40 000"), tone = "rose", tag = "ДУБЛЬ ×2")
+                        )
+                    ),
+                    VisualStep(
+                        stepNo = 3,
+                        label = "Сцена 3 · Чому не DISTINCT",
+                        caption = "SELECT DISTINCT не рятує: оплати різні (60к і 40к), тому SQL вважає обидва рядки різними й лишає 200 000!",
+                        metricBadge = "DISTINCT не працює ⚠️",
+                        metricTone = "amber",
+                        columns = listOf("Замовл.", "Оплата", "Рішення SQL"),
+                        rows = listOf(
+                            VisualGridRow(cells = listOf("#105 · 100k", "60 000 ≠ 40 000", "Залишив!"), tone = "rose", tag = "+100к"),
+                            VisualGridRow(cells = listOf("#105 · 100k", "40 000", "Залишив!"), tone = "rose", tag = "+100к")
+                        )
+                    ),
+                    VisualStep(
+                        stepNo = 4,
+                        label = "Сцена 4 · Фікс через CTE ✅",
+                        caption = "Спершу згортаємо Payments у CTE (GROUP BY order_id → 100к одним рядком), а потім робимо JOIN 1:1. Сума точна!",
+                        metricBadge = "Чесно = 100 000 грн ✅",
+                        metricTone = "emerald",
+                        columns = listOf("Замовл.", "Сума", "Сплачено (CTE)"),
+                        rows = listOf(
+                            VisualGridRow(cells = listOf("#105", "100 000", "100 000 (60+40)"), tone = "emerald", tag = "1:1 OK")
                         )
                     )
                 )
@@ -238,6 +323,51 @@ LEFT JOIN payments_agg p
                     "Запаси товару/сировини на складі",
                     "CAPEX або погашення тіла кредиту (не видно в P&L)"
                 )
+            ),
+            visualSpec = VisualSpec(
+                schemaVersion = 2,
+                archetype = "swimlane_race",
+                title = "Прибуток є (+200к), а в банку −800к: куди поділись гроші?",
+                subtitle = "Зошит P&L проти реального гаманця (Cash Flow)",
+                fatigueDefaultStep = 2,
+                steps = listOf(
+                    VisualStep(
+                        stepNo = 1,
+                        label = "Сцена 1 · Відвантаження в борг",
+                        caption = "Віддали товар на 1 000 000 грн із відстрочкою 60 днів. P&L уже радіє (+1 млн), а в банк зайшло 0 грн!",
+                        metricBadge = "Гроші: 0 грн ⚠️",
+                        metricTone = "amber",
+                        lanes = listOf(
+                            VisualLane("pnl", "Зошит P&L (виручка)", "+1 000 000 грн", "good", listOf(VisualToken("t1", "Акт підписано", 0.86f, "emerald", "active"))),
+                            VisualLane("cf", "Гаманець (Cash Flow)", "0 грн (борг 60 дн.)", "blocked", listOf(VisualToken("t2", "Чекаємо оплату", 0.22f, "rose", "blocked"))),
+                            VisualLane("deb", "Дебіторка (борги клієнтів)", "+1 000 000 грн", "warn", listOf(VisualToken("t3", "Зависло в боргу", 0.60f, "amber", "active")))
+                        )
+                    ),
+                    VisualStep(
+                        stepNo = 2,
+                        label = "Сцена 2 · Ми платимо живими",
+                        caption = "А от закупівлю товару (−650к) і зарплати (−150к) треба сплатити з рахунку ВЖЕ СЬОГОДНІ — мінус 800 000 живих грошей.",
+                        metricBadge = "Каса = −800 000 грн ❌",
+                        metricTone = "rose",
+                        lanes = listOf(
+                            VisualLane("pnl", "Зошит P&L (прибуток)", "+200 000 грн ✅", "good", listOf(VisualToken("t1", "Прибуток +200k", 0.85f, "emerald", "active"))),
+                            VisualLane("cf", "Гаманець (Cash Flow)", "−800 000 грн ❌", "blocked", listOf(VisualToken("t2", "Вийшло 800k", 0.14f, "rose", "blocked"))),
+                            VisualLane("deb", "Дебіторка + CAPEX", "1 000 000 заморожено", "warn", listOf(VisualToken("t3", "Без кешу!", 0.72f, "amber", "active")))
+                        )
+                    ),
+                    VisualStep(
+                        stepNo = 3,
+                        label = "Сцена 3 · Пастка ШІ та CAPEX",
+                        caption = "Якщо купити сервери за 400k (CAPEX): P&L розтягне їх на 5 років, але з банку зникне вся сума одразу. Слідкуй за дебіторкою і запасами!",
+                        metricBadge = "P&L ≠ Cash Flow ✅",
+                        metricTone = "emerald",
+                        lanes = listOf(
+                            VisualLane("pnl", "P&L · чи вигідний бізнес", "Метод нарахування", "good", listOf(VisualToken("t1", "Акти + Аморт.", 0.84f, "emerald", "active"))),
+                            VisualLane("cf", "Cash Flow · чи виживемо", "Живі гроші + CAPEX", "warn", listOf(VisualToken("t2", "Факт на рахунку", 0.84f, "sky", "active"))),
+                            VisualLane("deb", "Де сидить кеш", "Дебіторка + Запаси", "warn", listOf(VisualToken("t3", "Місток P&L→CF", 0.65f, "amber", "active")))
+                        )
+                    )
+                )
             )
         ),
         Lesson(
@@ -317,6 +447,51 @@ in
                     "Дедуплікація правої таблиці (Table.Distinct)",
                     "Звірка кількості рядків до і після Expand"
                 )
+            ),
+            visualSpec = VisualSpec(
+                schemaVersion = 2,
+                archetype = "grid_xray",
+                title = "Чому Merge в Power Query множить продажі після Expand",
+                subtitle = "10 000 рядків Fact_Sales + ручний Excel-довідник Dim_Clients",
+                fatigueDefaultStep = 2,
+                steps = listOf(
+                    VisualStep(
+                        stepNo = 1,
+                        label = "Сцена 1 · Брудний Excel",
+                        caption = "Хтось двічі вписав клієнта АТБ у ручний Excel (один рядок з пробілом у кінці), а прев'ю показує лише 1 000 рядків і мовчить!",
+                        metricBadge = "120 клієнтів задвоєно ⚠️",
+                        metricTone = "amber",
+                        columns = listOf("Довідник", "Код клієнта", "Менеджер"),
+                        rows = listOf(
+                            VisualGridRow(cells = listOf("Рядок 1", "\"ATB-01\"", "Іванов"), tone = "sky", tag = "ОРИГІНАЛ"),
+                            VisualGridRow(cells = listOf("Рядок 9400", "\"atb-01 \"", "Петров (новий)"), tone = "rose", tag = "ДУБЛЬ!")
+                        )
+                    ),
+                    VisualStep(
+                        stepNo = 2,
+                        label = "Сцена 2 · Ксерокс Expand ❌",
+                        caption = "У мить Merge + Expand Power Query ксерить продажі для обох менеджерів: рядків стає 11 850, а виручка росте на +4,6 млн повітря!",
+                        metricBadge = "+4,6 млн повітря ❌",
+                        metricTone = "rose",
+                        columns = listOf("Клієнт", "Продаж", "Після Expand"),
+                        rows = listOf(
+                            VisualGridRow(cells = listOf("ATB-01", "500 000", "Іванов · 500k"), tone = "rose", tag = "КСЕРОКС ×1"),
+                            VisualGridRow(cells = listOf("ATB-01", "500 000", "Петров · 500k"), tone = "rose", tag = "КСЕРОКС ×2")
+                        )
+                    ),
+                    VisualStep(
+                        stepNo = 3,
+                        label = "Сцена 3 · Захист Trim + Distinct ✅",
+                        caption = "Перед Merge робимо Text.Trim + Text.Upper + Table.Distinct у довіднику й перевіряємо RowCount. Тепер строго 10 000 рядків!",
+                        metricBadge = "Чесні 25 000 000 грн ✅",
+                        metricTone = "emerald",
+                        columns = listOf("Крок M", "Дія", "Результат"),
+                        rows = listOf(
+                            VisualGridRow(cells = listOf("1. Clean", "Trim + Upper", "\"ATB-01\""), tone = "sky", tag = "ЧИСТО"),
+                            VisualGridRow(cells = listOf("2. Distinct", "Table.Distinct", "1 клієнт = 1 рядок"), tone = "emerald", tag = "0 ДУБЛІВ ✅")
+                        )
+                    )
+                )
             )
         ),
         Lesson(
@@ -392,6 +567,39 @@ DIVIDE(
                     "Однонапрямні зв'язки 1 → * до обох фактів",
                     "Жодних прямих зв'язків між таблицями фактів"
                 )
+            ),
+            visualSpec = VisualSpec(
+                schemaVersion = 2,
+                archetype = "pipeline_flow",
+                title = "Схема «Зірка»: пульт від двох екранів",
+                subtitle = "Факт по днях + Бюджет по місяцях без жодного конфлікту",
+                fatigueDefaultStep = 2,
+                steps = listOf(
+                    VisualStep(
+                        stepNo = 1,
+                        label = "Сцена 1 · Плоска каша ❌",
+                        caption = "Зліпили все в одну таблицю (38 колонок) або з'єднали Факт і План напряму (*:*). Модель важить 460 МБ, а фільтр по днях ламає Бюджет.",
+                        metricBadge = "460 МБ · Конфлікт *:* ❌",
+                        metricTone = "rose",
+                        nodes = listOf(
+                            VisualPipeNode("n1", "Fact_Sales (по днях + SKU)", "5M рядків", "amber", "прямий *:* (б'є суми!) →"),
+                            VisualPipeNode("n2", "Fact_Budget (по місяцях + Бренд)", "Конфлікт гранул!", "rose", "двонапрямний Both →"),
+                            VisualPipeNode("n3", "Звіт Power BI", "9 хв · криві цифри", "rose")
+                        )
+                    ),
+                    VisualStep(
+                        stepNo = 2,
+                        label = "Сцена 2 · Один пульт (Зірка) ✅",
+                        caption = "Ставимо зверху спільні довідники Dim_Date і Dim_Brand. Вони фільтрують ОБИДВІ таблиці строго вниз (1 → *), як пульт два телевізори.",
+                        metricBadge = "95 МБ · 1 → * OK ✅",
+                        metricTone = "emerald",
+                        nodes = listOf(
+                            VisualPipeNode("n1", "Пульт: Dim_Date + Dim_Brand (унікальні)", "Довідники (1)", "sky", "стрілка строго вниз 1 → * →"),
+                            VisualPipeNode("n2", "Екран 1: Fact_Sales | Екран 2: Fact_Budget", "Факти (*)", "emerald", "чисте порівняння →"),
+                            VisualPipeNode("n3", "DIVIDE([Факт], [План])", "Миттєво і точно ✅", "emerald")
+                        )
+                    )
+                )
             )
         ),
         Lesson(
@@ -462,6 +670,50 @@ DIVIDE(
                     "Націнка ділиться на собівартість",
                     "Формула компенсації знижки: Знижка / (Маржа − Знижка)"
                 )
+            ),
+            visualSpec = VisualSpec(
+                schemaVersion = 2,
+                archetype = "bar_delta",
+                title = "Чому знижка 20% з'їдає РІВНО ПОЛОВИНУ прибутку",
+                subtitle = "Товар: закупка 600 грн, продаж 1 000 грн (Маржа 40%)",
+                fatigueDefaultStep = 1,
+                steps = listOf(
+                    VisualStep(
+                        stepNo = 1,
+                        label = "Сцена 1 · Без знижки",
+                        caption = "Продаємо за 1 000 грн. Постачальник забирає 600 грн (тісто пирога), нам лишається 400 грн маржі (= 40% від ціни).",
+                        metricBadge = "Прибуток = 400 грн",
+                        metricTone = "sky",
+                        bars = listOf(
+                            VisualBarItem("Ціна продажу (100%)", 1000f, 1000f, "1 000 грн", "sky", "Виручка"),
+                            VisualBarItem("Собівартість постачальнику", 600f, 1000f, "600 грн", "muted", "Незмінна"),
+                            VisualBarItem("Твій валовий прибуток", 400f, 1000f, "400 грн", "emerald", "Маржа 40%")
+                        )
+                    ),
+                    VisualStep(
+                        stepNo = 2,
+                        label = "Сцена 2 · Дали знижку 20% ❌",
+                        caption = "Ціна падає до 800 грн. Постачальнику ВСЕ ОДНО треба 600 грн! Усі −200 грн знижки відриваються від твого шматка: було 400, стало 200!",
+                        metricBadge = "Прибуток ВПАВ НА −50% ❌",
+                        metricTone = "rose",
+                        bars = listOf(
+                            VisualBarItem("Нова ціна (−20%)", 800f, 1000f, "800 грн", "amber", "Знижка 200₴"),
+                            VisualBarItem("Собівартість (постачальнику)", 600f, 1000f, "600 грн", "muted", "Той самий чек"),
+                            VisualBarItem("Твій новий прибуток", 200f, 1000f, "200 грн", "rose", "БУЛО 400 → 200!")
+                        )
+                    ),
+                    VisualStep(
+                        stepNo = 3,
+                        label = "Сцена 3 · Скільки продати в нуль ✅",
+                        caption = "Раніше 1 шт давала 400 грн, тепер 200 грн. Щоб лишитись при своїх 400 грн, треба продати ВДВІЧІ більше (+100%): 20% / (40% − 20%)!",
+                        metricBadge = "Треба ×2 (+100% шт) ✅",
+                        metricTone = "emerald",
+                        bars = listOf(
+                            VisualBarItem("1 шт зі знижкою", 200f, 400f, "200 грн", "amber", "−50% прибутку"),
+                            VisualBarItem("2 шт зі знижкою (+100% обсягу)", 400f, 400f, "400 грн", "emerald", "ВИЙШЛИ В НУЛЬ ✅")
+                        )
+                    )
+                )
             )
         )
     )
@@ -487,6 +739,53 @@ DIVIDE(
       "analogy_title": "Запобіжник у щитку",
       "story": "Слеш '/' — це розетка без автомата: ділення на нуль вибиває весь звіт у Infinity. DIVIDE() — це запобіжник, який спокійно підставляє порожнє значення або 0.",
       "one_rule": "У DAX ніколи не пиши '/', завжди використовуй DIVIDE(чисельник, знаменник, BLANK())."
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "actor_stage",
+      "title": "Запобіжник DIVIDE() проти вибуху Infinity",
+      "subtitle": "Коли по новому регіону План = 0, а Факт = 50 000",
+      "fatigue_default_step": 1,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Сцена 1 · Сирий слеш / ❌",
+          "caption": "Оператор '/' ділить 50 000 на 0 і видає Infinity. Навіть одна така клітинка ламає SUM() при вивантаженні в Excel для CFO!",
+          "metric_badge": "Excel SUM зламано ❌",
+          "metric_tone": "rose",
+          "actors": [
+            { "id": "fact", "kind": "money", "label": "Факт філіалу", "value": "50 000 грн", "x": 0.18, "y": 0.32, "tone": "sky" },
+            { "id": "plan", "kind": "alert", "label": "План (0!)", "value": "0 грн", "x": 0.18, "y": 0.72, "tone": "rose", "pulse": true },
+            { "id": "boom", "kind": "alert", "label": "Звіт Excel", "value": "Infinity ❌", "x": 0.80, "y": 0.52, "tone": "rose", "pulse": true }
+          ],
+          "edges": [
+            { "from_id": "fact", "to_id": "boom", "label": "÷ 0", "tone": "rose", "style": "blocked", "packet_count": 3 },
+            { "from_id": "plan", "to_id": "boom", "label": "Ділення на 0!", "tone": "rose", "style": "blocked", "packet_count": 3 }
+          ],
+          "callouts": [
+            { "text": "50 000 / 0 → Infinity ламає звіт!", "x": 0.5, "y": 0.08, "tone": "rose" }
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "Сцена 2 · Запобіжник DIVIDE ✅",
+          "caption": "DIVIDE([Факт], [План], BLANK()) спокійно ловить нуль у знаменнику і ставить акуратну порожню клітинку без сміття.",
+          "metric_badge": "Чистий звіт ✅",
+          "metric_tone": "emerald",
+          "actors": [
+            { "id": "fact", "kind": "money", "label": "Факт / План", "value": "50k ÷ 0", "x": 0.18, "y": 0.52, "tone": "sky" },
+            { "id": "fuse", "kind": "filter", "label": "DIVIDE(..., BLANK)", "value": "Запобіжник", "x": 0.50, "y": 0.52, "tone": "emerald" },
+            { "id": "clean", "kind": "shield", "label": "Звіт CFO", "value": "— (BLANK) ✅", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true }
+          ],
+          "edges": [
+            { "from_id": "fact", "to_id": "fuse", "tone": "sky", "style": "flow", "packet_count": 2 },
+            { "from_id": "fuse", "to_id": "clean", "tone": "emerald", "style": "flow", "packet_count": 2 }
+          ],
+          "callouts": [
+            { "text": "DIVIDE() безпечно обробляє 0 ✅", "x": 0.5, "y": 0.08, "tone": "emerald" }
+          ]
+        }
+      ]
     },
     "code_snippet": "Маржа % = DIVIDE([Валовий прибуток], [Виручка], 0)",
     "code_language": "DAX",

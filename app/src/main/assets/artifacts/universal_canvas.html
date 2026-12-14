@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --bg:#060B16; --sky:#38BDF8; --emerald:#34D399; --amber:#FBBF24; --rose:#FB7185; --muted:#94A3B8; --text:#F8FAFC; }
+  * { box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  .wrap { display:flex; flex-direction:column; height:100%; padding:8px 10px 10px; gap:8px; }
+  .stage-box { flex:1; border-radius:14px; background:radial-gradient(circle at 40% 15%, rgba(56,189,248,0.12), transparent 55%), #070D1A; border:1px solid #1E293B; overflow:hidden; position:relative; }
+  svg { width:100%; height:100%; display:block; }
+  .bar { display:flex; gap:6px; background:#0C1424; border:1px solid #1E293B; border-radius:12px; padding:7px 9px; overflow-x:auto; }
+  .chip { flex:1; min-width:86px; background:#131E33; color:var(--muted); border:1px solid #26354F; border-radius:8px; padding:7px 6px; font-size:10.5px; font-weight:700; text-align:center; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chip.active { background:rgba(56,189,248,0.2); color:#E0F2FE; border-color:var(--sky); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage-box">
+    <svg id="canvas" viewBox="0 0 420 264" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+  <div class="bar" id="stepBar"></div>
+</div>
+
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const TONES = {
+  emerald: { stroke:'#34D399', fill:'#09261E', text:'#6EE7B7' },
+  amber:   { stroke:'#FBBF24', fill:'#2A1F0B', text:'#FDE68A' },
+  rose:    { stroke:'#FB7185', fill:'#2A0E1C', text:'#FDA4AF' },
+  blocked: { stroke:'#FB7185', fill:'#2A0E1C', text:'#FDA4AF' },
+  muted:   { stroke:'#64748B', fill:'#111827', text:'#CBD5E1' },
+  sky:     { stroke:'#38BDF8', fill:'#0E1F38', text:'#7DD3FC' }
+};
+const ICONS = {
+  client:'🤝', company:'🏢', bank:'🏦', tax:'🏛️', warehouse:'📦', truck:'🚚',
+  invoice:'📄', money:'💰', table:'🗂️', row:'📑', filter:'🛡️', scale:'⚖️',
+  fop:'👤', report:'📊', clock:'⏱️', shield:'✅', server:'🗄️', alert:'🚨', box:'🔷'
+};
+
+const spec = window.__FIN_SPEC || { title:'Сцена', steps:[] };
+const allSteps = (spec.steps || []).slice();
+const sandbox = (spec.sandbox_modes || []).slice();
+
+let activeIdx = 0;
+let activeSandboxIdx = -1;
+let playing = true;
+let speed = 1;
+let phase = 0;
+let activePaths = [];
+
+function el(tag, attrs, txt) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (txt !== undefined) n.textContent = txt;
+  return n;
+}
+function palette(tone) { return TONES[(tone || 'sky').toLowerCase()] || TONES.sky; }
+function trunc(s, max) { if (!s) return ''; return s.length > max ? s.slice(0, max - 1) + '…' : s; }
+
+function synthesizeActors(step) {
+  if (step.actors && step.actors.length) {
+    return { actors: step.actors, edges: step.edges || [], callouts: step.callouts || [] };
+  }
+  const actors = [], edges = [], callouts = [];
+  if (step.nodes && step.nodes.length) {
+    const n = step.nodes.length;
+    step.nodes.forEach((nd, i) => {
+      const x = n === 1 ? 0.5 : (0.17 + i * (0.66 / (n - 1)));
+      const y = i % 2 === 0 ? 0.38 : 0.62;
+      actors.push({ id: nd.id || ('n'+i), kind: i===0?'server':(i===n-1?'report':'filter'), label: nd.title, value: nd.badge, x, y, tone: nd.tone });
+      if (i > 0) {
+        const prev = step.nodes[i - 1];
+        edges.push({ from_id: prev.id || ('n'+(i-1)), to_id: nd.id || ('n'+i), label: prev.edge_label || '', tone: nd.tone, style: nd.tone === 'rose' ? 'blocked' : 'flow' });
+      }
+    });
+  } else if (step.lanes && step.lanes.length) {
+    const n = step.lanes.length;
+    step.lanes.forEach((ln, i) => {
+      const y = n === 1 ? 0.5 : (0.28 + i * (0.48 / Math.max(1, n - 1)));
+      const tok = (ln.tokens && ln.tokens[0]) || { text: ln.badge, pos: 0.75, tone: ln.state };
+      actors.push({ id:'ls'+i, kind: i===0?'bank':'truck', label: ln.title, value: ln.badge, x:0.20, y, tone: ln.state === 'blocked' ? 'rose' : (tok.tone || 'sky') });
+      actors.push({ id:'le'+i, kind: ln.state==='blocked'?'alert':'shield', label: tok.text || ln.badge, value: ln.state==='blocked'?'БЛОК':'ОК', x:0.80, y, tone: ln.state==='blocked'?'rose':'emerald' });
+      edges.push({ from_id:'ls'+i, to_id:'le'+i, label: tok.text, tone: ln.state==='blocked'?'rose':(tok.tone||'sky'), style: ln.state==='blocked'?'blocked':'flow' });
+    });
+  } else if (step.rows && step.rows.length) {
+    actors.push({ id:'src', kind:'table', label: (step.columns && step.columns[0]) || 'Дані', value: step.rows.length + ' ряд.', x:0.18, y:0.50, tone:'sky' });
+    const rows = step.rows.slice(0, 4);
+    rows.forEach((r, i) => {
+      const y = rows.length === 1 ? 0.5 : (0.20 + i * (0.62 / (rows.length - 1)));
+      actors.push({ id:'r'+i, kind: r.tone==='rose'?'alert':'row', label: (r.cells || []).slice(0, 2).join(' · '), value: r.tag || (r.cells && r.cells[2]) || '', x:0.74, y, tone: r.tone });
+      edges.push({ from_id:'src', to_id:'r'+i, label:'', tone: r.tone, style: r.tone==='rose'?'split':'flow' });
+    });
+  } else if (step.bars && step.bars.length) {
+    const bars = step.bars.slice(0, 4);
+    bars.forEach((b, i) => {
+      const x = bars.length === 1 ? 0.5 : (0.18 + i * (0.64 / (bars.length - 1)));
+      const ratio = Math.max(0.15, Math.min(1, b.value / Math.max(0.01, b.max_value || 1)));
+      actors.push({ id:'b'+i, kind: b.tone==='rose'?'alert':'report', label: b.label, value: b.display, x, y: 0.76 - ratio * 0.44, tone: b.tone, badge: b.delta_tag });
+      if (i > 0) edges.push({ from_id:'b'+(i-1), to_id:'b'+i, label: b.delta_tag || '', tone: b.tone, style:'flow' });
+    });
+  } else if (step.buckets && step.buckets.length) {
+    actors.push({ id:'pool', kind:'money', label:'Загальний звіт', value: step.metric_badge || '100%', x:0.19, y:0.50, tone:'sky' });
+    const bks = step.buckets.slice(0, 4);
+    bks.forEach((bk, i) => {
+      const y = bks.length === 1 ? 0.5 : (0.22 + i * (0.58 / (bks.length - 1)));
+      actors.push({ id:'bk'+i, kind: bk.tone==='rose'?'alert':'company', label: bk.title, value: bk.amount, x:0.75, y, tone: bk.tone, badge: bk.tag });
+      edges.push({ from_id:'pool', to_id:'bk'+i, label: bk.tag || '', tone: bk.tone, style: bk.tone==='rose'?'blocked':'flow' });
+    });
+  }
+  if (step.metric_badge) {
+    callouts.push({ text: step.metric_badge, x: 0.5, y: 0.11, tone: step.metric_tone || 'sky' });
+  }
+  return { actors, edges, callouts };
+}
+
+function renderScene() {
+  const svg = document.getElementById('canvas');
+  svg.innerHTML = '';
+  activePaths = [];
+
+  const defs = el('defs', {});
+  const pat = el('pattern', { id:'dotg', width:18, height:18, patternUnits:'userSpaceOnUse' });
+  pat.appendChild(el('circle', { cx:2, cy:2, r:1, fill:'#1D2B45' }));
+  defs.appendChild(pat);
+  svg.appendChild(defs);
+  svg.appendChild(el('rect', { width:420, height:264, fill:'url(#dotg)' }));
+
+  const step = activeSandboxIdx >= 0 && sandbox[activeSandboxIdx]
+    ? sandbox[activeSandboxIdx].step
+    : (allSteps[activeIdx] || { label: spec.title });
+
+  const scene = synthesizeActors(step);
+  const byId = {};
+  scene.actors.forEach(a => { byId[a.id] = { ...a, px: 38 + (a.x || 0.5) * 344, py: 44 + (a.y || 0.5) * 192 }; });
+
+  // Draw glowing Bezier edges with animated particle dots
+  scene.edges.forEach((edge, i) => {
+    const a = byId[edge.from_id], b = byId[edge.to_id];
+    if (!a || !b) return;
+    const p = palette(edge.tone);
+    const mx = (a.px + b.px) / 2;
+    const my = (a.py + b.py) / 2 - 22 + (edge.curved || 0) * 40;
+    const d = `M ${a.px.toFixed(1)} ${a.py.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${b.px.toFixed(1)} ${b.py.toFixed(1)}`;
+    const pathEl = el('path', {
+      d, fill:'none', stroke: p.stroke, 'stroke-width': 2.5,
+      'stroke-dasharray': edge.style === 'dashed' ? '5 5' : '7 4', opacity: 0.85
+    });
+    svg.appendChild(pathEl);
+
+    const dot = el('circle', { r: 5, fill: p.stroke });
+    svg.appendChild(dot);
+    activePaths.push({ path: pathEl, dot, blocked: edge.style === 'blocked', idx: i });
+
+    if (edge.label) {
+      svg.appendChild(el('rect', { x: mx - 42, y: my - 9, width: 84, height: 16, rx: 8, fill:'#0B1325', stroke: p.stroke, 'stroke-width': 0.9 }));
+      svg.appendChild(el('text', { x: mx, y: my + 2, 'text-anchor':'middle', fill: p.text, 'font-size': 8.5, 'font-weight': 700 }, trunc(edge.label, 14)));
+    }
+  });
+
+  // Draw actors
+  Object.values(byId).forEach(a => {
+    const p = palette(a.tone);
+    const w = 114, h = 50;
+    const g = el('g', { transform: `translate(${(a.px - w/2).toFixed(1)},${(a.py - h/2).toFixed(1)})` });
+    g.appendChild(el('rect', { width: w, height: h, rx: 11, fill: p.fill, stroke: p.stroke, 'stroke-width': 1.6 }));
+    g.appendChild(el('text', { x: 14, y: 22, 'font-size': 13 }, ICONS[a.kind] || '🔷'));
+    g.appendChild(el('text', { x: 30, y: 20, fill:'#F8FAFC', 'font-size': 9.5, 'font-weight': 800 }, trunc(a.label, 14)));
+    g.appendChild(el('text', { x: 12, y: 39, fill: p.text, 'font-size': 9.5, 'font-weight': 800 }, trunc(a.value || a.badge || '', 17)));
+    if (a.crossed_out) {
+      g.appendChild(el('line', { x1: 6, y1: 6, x2: w - 6, y2: h - 6, stroke:'#FB7185', 'stroke-width': 2.2 }));
+    }
+    svg.appendChild(g);
+  });
+
+  // Draw callouts
+  scene.callouts.forEach(c => {
+    const p = palette(c.tone);
+    const cx = Math.max(105, Math.min(315, 20 + (c.x || 0.5) * 380));
+    const cy = Math.max(18, Math.min(248, 12 + (c.y || 0.1) * 230));
+    svg.appendChild(el('rect', { x: cx - 102, y: cy - 12, width: 204, height: 22, rx: 11, fill: p.fill, stroke: p.stroke, 'stroke-width': 1.2 }));
+    svg.appendChild(el('text', { x: cx, y: cy + 3, 'text-anchor':'middle', fill: p.text, 'font-size': 9.5, 'font-weight': 800 }, trunc(c.text, 32)));
+  });
+}
+
+function buildBar() {
+  const bar = document.getElementById('stepBar');
+  bar.innerHTML = '';
+  if (sandbox.length) {
+    sandbox.forEach((m, i) => {
+      const c = document.createElement('div');
+      c.className = 'chip' + (activeSandboxIdx === i ? ' active' : '');
+      c.textContent = m.label;
+      c.onclick = () => { activeSandboxIdx = i; phase = 0; buildBar(); renderScene(); };
+      bar.appendChild(c);
+    });
+  } else {
+    allSteps.forEach((s, i) => {
+      const c = document.createElement('div');
+      c.className = 'chip' + (activeIdx === i ? ' active' : '');
+      c.textContent = `${i + 1}. ${trunc(s.label || 'Крок', 14)}`;
+      c.onclick = () => { activeIdx = i; phase = 0; buildBar(); renderScene(); };
+      bar.appendChild(c);
+    });
+  }
+}
+
+window.__finStageSync = function(stepIdx, isPlay, spd) {
+  playing = !!isPlay;
+  speed = Number(spd) || 1;
+  if (typeof stepIdx === 'number' && stepIdx >= 0 && stepIdx < allSteps.length) {
+    activeSandboxIdx = -1;
+    activeIdx = stepIdx;
+    phase = 0;
+    buildBar();
+    renderScene();
+  }
+};
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (playing) phase = (phase + dt * 0.42 * speed) % 1;
+  activePaths.forEach(item => {
+    const len = item.path.getTotalLength();
+    let u = (phase + item.idx * 0.17) % 1;
+    if (item.blocked) u = u < 0.62 ? (u / 0.62) * 0.55 : 0.55 - ((u - 0.62) / 0.38) * 0.25;
+    const pt = item.path.getPointAtLength(len * u);
+    item.dot.setAttribute('cx', pt.x.toFixed(1));
+    item.dot.setAttribute('cy', pt.y.toFixed(1));
+  });
+  requestAnimationFrame(loop);
+}
+
+buildBar();
+renderScene();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

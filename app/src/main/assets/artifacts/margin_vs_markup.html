@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --bg:#060B16; --sky:#38BDF8; --emerald:#34D399; --amber:#FBBF24; --rose:#FB7185; --text:#F8FAFC; --muted:#94A3B8; }
+  * { box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  .wrap { display:flex; flex-direction:column; height:100%; padding:8px 10px 10px; gap:8px; }
+  .stage-box { flex:1; border-radius:14px; background:radial-gradient(circle at 70% 15%, rgba(251,191,36,0.12), transparent 55%), #070D1A; border:1px solid #1E293B; overflow:hidden; }
+  svg { width:100%; height:100%; display:block; }
+  .controls { display:flex; flex-direction:column; gap:6px; background:#0C1424; border:1px solid #1E293B; border-radius:12px; padding:8px 10px; }
+  .slider-row { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted); }
+  .slider-row strong { font-size:12px; min-width:56px; text-align:right; }
+  input[type=range] { flex:1; accent-color:var(--rose); height:22px; }
+  .pills { display:flex; gap:6px; }
+  .pill { flex:1; background:#131E33; color:var(--muted); border:1px solid #26354F; border-radius:8px; padding:6px 4px; font-size:10.5px; font-weight:700; text-align:center; cursor:pointer; }
+  .pill.active { background:rgba(251,113,133,0.2); color:#FFE4E6; border-color:var(--rose); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage-box">
+    <svg viewBox="0 0 420 254" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <pattern id="p" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#1D2B45"/></pattern>
+        <filter id="gl"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect width="420" height="254" fill="url(#p)"/>
+
+      <!-- Stacked Price Tower (Left) -->
+      <text x="90" y="22" text-anchor="middle" fill="#94A3B8" font-size="10" font-weight="800">ЦІНА 1 000 ₴ (ДО І ПІСЛЯ)</text>
+
+      <!-- Ghost Cut-off Discount Slice -->
+      <rect id="cutSlice" x="34" y="34" width="112" height="40" rx="8" fill="#3B0F23" stroke="#FB7185" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text id="cutLabel" x="90" y="58" text-anchor="middle" fill="#FDA4AF" font-size="10.5" font-weight="800">−200 ₴ ЗНИЖКА</text>
+
+      <!-- Laser Scissor Line -->
+      <line id="laserLine" x1="20" y1="74" x2="162" y2="74" stroke="#FB7185" stroke-width="2.2" filter="url(#gl)"/>
+      <text id="scissor" x="14" y="78" font-size="13">✂️</text>
+
+      <!-- Surviving Profit Block (shrinks dramatically!) -->
+      <rect id="profitBlock" x="34" y="76" width="112" height="44" rx="8" fill="#065F46" stroke="#34D399" stroke-width="1.8"/>
+      <text id="profitLbl" x="90" y="102" text-anchor="middle" fill="#ECFDF5" font-size="11" font-weight="900">ПРИБУТОК 200 ₴</text>
+
+      <!-- Fixed Cost Concrete Block (NEVER shrinks!) -->
+      <rect x="34" y="122" width="112" height="114" rx="10" fill="#1E293B" stroke="#64748B" stroke-width="1.8"/>
+      <text x="90" y="172" text-anchor="middle" fill="#CBD5E1" font-size="10.5" font-weight="800">🔒 СОБІВАРТІСТЬ</text>
+      <text x="90" y="192" text-anchor="middle" fill="#94A3B8" font-size="13" font-weight="900">600 ₴</text>
+      <text x="90" y="210" text-anchor="middle" fill="#64748B" font-size="8.8">Постачальник не дає знижку!</text>
+
+      <!-- Right Side Analytics Dashboard -->
+      <g transform="translate(178,34)">
+        <rect width="226" height="62" rx="12" fill="#0F1B30" stroke="#38BDF8" stroke-width="1.4"/>
+        <text x="12" y="20" fill="#7DD3FC" font-size="9.5" font-weight="800">МАРЖА vs НАЦІНКА</text>
+        <text id="marginTxt" x="12" y="44" fill="#34D399" font-size="14" font-weight="900">Маржа: 25,0%</text>
+        <text id="markupTxt" x="214" y="44" text-anchor="end" fill="#FBBF24" font-size="12" font-weight="800">Націнка: 33%</text>
+      </g>
+
+      <g transform="translate(178,108)">
+        <rect id="impactCard" width="226" height="128" rx="13" fill="#230E18" stroke="#FB7185" stroke-width="1.7"/>
+        <text x="12" y="22" fill="#FDA4AF" font-size="9.5" font-weight="800">УДАР ПО ПРИБУТКУ:</text>
+        <text id="lossTxt" x="12" y="46" fill="#FB7185" font-size="19" font-weight="900">−50% прибутку!</text>
+        <line x1="12" y1="58" x2="214" y2="58" stroke="#4C1D30" stroke-width="1"/>
+        <text x="12" y="76" fill="#E2E8F0" font-size="9.5" font-weight="700">Щоб повернути 400 ₴ прибутку,</text>
+        <text id="volTxt" x="12" y="96" fill="#FBBF24" font-size="13.5" font-weight="900">треба продати ×2.0 більше!</text>
+        <text id="boxesTxt" x="12" y="118" font-size="15">📦 📦</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="controls">
+    <div class="pills">
+      <div class="pill" id="d0" onclick="setDisc(0)">0% (База)</div>
+      <div class="pill" id="d10" onclick="setDisc(10)">−10%</div>
+      <div class="pill active" id="d20" onclick="setDisc(20)">−20% (Половина!)</div>
+      <div class="pill" id="d35" onclick="setDisc(35)">−35% (Катастрофа)</div>
+    </div>
+    <div class="slider-row">
+      <span>Знижка на ціннику:</span>
+      <input type="range" id="discSlider" min="0" max="38" step="1" value="20" oninput="setDisc(this.value)">
+      <strong id="discLbl" style="color:#FB7185">−20%</strong>
+    </div>
+  </div>
+</div>
+
+<script>
+const COST = 600, BASE_PRICE = 1000, BASE_PROFIT = 400;
+let disc = 20;
+let playing = true;
+let t = 0;
+
+function updateUI() {
+  document.getElementById('discSlider').value = disc;
+  document.getElementById('discLbl').textContent = disc === 0 ? '0%' : `−${disc}%`;
+  ['d0','d10','d20','d35'].forEach(id => document.getElementById(id).classList.remove('active'));
+  if (disc === 0) document.getElementById('d0').classList.add('active');
+  else if (disc === 10) document.getElementById('d10').classList.add('active');
+  else if (disc === 20) document.getElementById('d20').classList.add('active');
+  else if (disc >= 30) document.getElementById('d35').classList.add('active');
+
+  const cutAmount = Math.round(BASE_PRICE * disc / 100);
+  const newPrice = BASE_PRICE - cutAmount;
+  const newProfit = Math.max(10, newPrice - COST);
+  const profitLostPct = Math.round((1 - newProfit / BASE_PROFIT) * 100);
+  const marginPct = ((newProfit / newPrice) * 100).toFixed(1);
+  const markupPct = Math.round((newProfit / COST) * 100);
+  const mult = BASE_PROFIT / newProfit;
+
+  // Geometry: total top area 34..122 (88px = 400 UAH)
+  const cutH = Math.round((cutAmount / BASE_PROFIT) * 84);
+  const profH = Math.max(12, 84 - cutH);
+  const cutY = 34;
+  const profY = 36 + cutH;
+
+  document.getElementById('cutSlice').setAttribute('height', Math.max(0, cutH));
+  document.getElementById('cutSlice').setAttribute('opacity', disc > 0 ? '1' : '0');
+  document.getElementById('cutLabel').setAttribute('opacity', cutH >= 18 ? '1' : '0');
+  document.getElementById('cutLabel').setAttribute('y', cutY + cutH/2 + 4);
+  document.getElementById('cutLabel').textContent = `−${cutAmount} ₴ ЗНИЖКА`;
+
+  document.getElementById('laserLine').setAttribute('y1', profY - 1);
+  document.getElementById('laserLine').setAttribute('y2', profY - 1);
+  document.getElementById('laserLine').setAttribute('opacity', disc > 0 ? '1' : '0');
+  document.getElementById('scissor').setAttribute('y', profY + 3);
+  document.getElementById('scissor').setAttribute('opacity', disc > 0 ? '1' : '0');
+
+  document.getElementById('profitBlock').setAttribute('y', profY + 1);
+  document.getElementById('profitBlock').setAttribute('height', profH);
+  document.getElementById('profitBlock').setAttribute('fill', newProfit <= 120 ? '#7F1D1D' : '#065F46');
+  document.getElementById('profitBlock').setAttribute('stroke', newProfit <= 120 ? '#FB7185' : '#34D399');
+  document.getElementById('profitLbl').setAttribute('y', profY + profH/2 + 4);
+  document.getElementById('profitLbl').textContent = `ПРИБУТОК ${newProfit} ₴`;
+
+  document.getElementById('marginTxt').textContent = `Маржа: ${marginPct}%`;
+  document.getElementById('markupTxt').textContent = `Націнка: ${markupPct}%`;
+
+  const card = document.getElementById('impactCard');
+  card.setAttribute('stroke', disc === 0 ? '#34D399' : '#FB7185');
+  card.setAttribute('fill', disc === 0 ? '#0A221B' : '#230E18');
+  document.getElementById('lossTxt').textContent = disc === 0 ? 'Повний прибуток 100%' : `−${profitLostPct}% прибутку!`;
+  document.getElementById('lossTxt').setAttribute('fill', disc === 0 ? '#34D399' : '#FB7185');
+  document.getElementById('volTxt').textContent = disc === 0
+    ? 'Базовий обсяг продажів (×1.0)'
+    : `треба продати ×${mult.toFixed(1)} більше!`;
+
+  const boxes = Math.min(8, Math.max(1, Math.round(mult)));
+  document.getElementById('boxesTxt').textContent = '📦 '.repeat(boxes) + (mult > 8 ? '🔥' : '');
+}
+
+function setDisc(v) { disc = Number(v); updateUI(); }
+
+window.__finStageSync = function(stepIdx, isPlay) {
+  playing = !!isPlay;
+  if (stepIdx === 0) setDisc(0);
+  else if (stepIdx === 1) setDisc(20);
+  else setDisc(35);
+};
+
+function pulse() {
+  t += 0.04;
+  if (disc > 0 && playing) {
+    const sx = 12 + Math.sin(t) * 6;
+    document.getElementById('scissor').setAttribute('x', sx.toFixed(1));
+  }
+  requestAnimationFrame(pulse);
+}
+updateUI();
+requestAnimationFrame(pulse);
+</script>
+</body>
+</html>

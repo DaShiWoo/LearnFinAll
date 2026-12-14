@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --bg:#060B16; --sky:#38BDF8; --emerald:#34D399; --amber:#FBBF24; --rose:#FB7185; --text:#F8FAFC; --muted:#94A3B8; }
+  * { box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  .wrap { display:flex; flex-direction:column; height:100%; padding:8px 10px 10px; gap:8px; }
+  .stage-box { flex:1; border-radius:14px; background:radial-gradient(circle at 30% 20%, rgba(251,191,36,0.12), transparent 55%), #070D1A; border:1px solid #1E293B; overflow:hidden; }
+  svg { width:100%; height:100%; display:block; }
+  .controls { display:flex; flex-direction:column; gap:7px; background:#0C1424; border:1px solid #1E293B; border-radius:12px; padding:8px 10px; }
+  .pills { display:flex; gap:6px; }
+  .pill { flex:1; background:#131E33; color:var(--muted); border:1px solid #26354F; border-radius:9px; padding:7px 6px; font-size:11px; font-weight:700; text-align:center; cursor:pointer; }
+  .pill.active { background:rgba(251,191,36,0.2); color:#FEF3C7; border-color:var(--amber); }
+  .pill.good.active { background:rgba(52,211,153,0.2); color:#D1FAE5; border-color:var(--emerald); }
+  .slider-row { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted); }
+  .slider-row strong { color:var(--rose); font-size:12px; min-width:66px; text-align:right; }
+  input[type=range] { flex:1; accent-color:var(--amber); height:22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage-box">
+    <svg viewBox="0 0 420 254" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <pattern id="d" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#1D2B45"/></pattern>
+      </defs>
+      <rect width="420" height="254" fill="url(#d)"/>
+
+      <text x="16" y="22" fill="#7DD3FC" font-size="10" font-weight="800">КОНВЕЄР СКЛАДУ: СТАРА ПАРТІЯ (100 ₴) → НОВА ПАРТІЯ (ІНФЛЯЦІЯ)</text>
+
+      <!-- Conveyor Belt -->
+      <rect x="16" y="106" width="388" height="16" rx="8" fill="#1E293B" stroke="#334155" stroke-width="1.3"/>
+      <line id="beltDash" x1="24" y1="114" x2="396" y2="114" stroke="#64748B" stroke-width="3" stroke-dasharray="10 10"/>
+
+      <!-- Old Cheap Boxes (left) -->
+      <g id="boxOld1" transform="translate(30,52)">
+        <rect width="74" height="50" rx="9" fill="#0B2E26" stroke="#34D399" stroke-width="1.7"/>
+        <text x="37" y="21" text-anchor="middle" fill="#6EE7B7" font-size="9" font-weight="800">ПАРТІЯ #1</text>
+        <text x="37" y="40" text-anchor="middle" fill="#ECFDF5" font-size="13" font-weight="900">100 ₴</text>
+      </g>
+      <g id="boxOld2" transform="translate(114,52)">
+        <rect width="74" height="50" rx="9" fill="#0B2E26" stroke="#34D399" stroke-width="1.5"/>
+        <text x="37" y="21" text-anchor="middle" fill="#6EE7B7" font-size="9" font-weight="800">ПАРТІЯ #1</text>
+        <text x="37" y="40" text-anchor="middle" fill="#ECFDF5" font-size="13" font-weight="900">100 ₴</text>
+      </g>
+
+      <!-- New Expensive Boxes (right) -->
+      <g transform="translate(216,52)">
+        <rect width="84" height="50" rx="9" fill="#3B1022" stroke="#FB7185" stroke-width="1.7"/>
+        <text x="42" y="21" text-anchor="middle" fill="#FDA4AF" font-size="9" font-weight="800">НОВА ЗАКУПКА</text>
+        <text id="newPrice1" x="42" y="40" text-anchor="middle" fill="#FFE4E6" font-size="13" font-weight="900">160 ₴</text>
+      </g>
+      <g transform="translate(310,52)">
+        <rect width="84" height="50" rx="9" fill="#3B1022" stroke="#FB7185" stroke-width="1.7"/>
+        <text x="42" y="21" text-anchor="middle" fill="#FDA4AF" font-size="9" font-weight="800">НОВА ЗАКУПКА</text>
+        <text id="newPrice2" x="42" y="40" text-anchor="middle" fill="#FFE4E6" font-size="13" font-weight="900">160 ₴</text>
+      </g>
+
+      <!-- Animated Selector Claw -->
+      <g id="claw" transform="translate(67,34)">
+        <rect x="-46" y="-8" width="92" height="19" rx="9" fill="#FBBF24"/>
+        <text id="clawTxt" y="5" text-anchor="middle" fill="#451A03" font-size="9" font-weight="900">СПИСУЄМО 100 ₴</text>
+      </g>
+
+      <!-- Comparison Result Cards -->
+      <g transform="translate(16,138)">
+        <rect width="186" height="102" rx="13" fill="#0F1B30" stroke="#38BDF8" stroke-width="1.4"/>
+        <text x="12" y="20" fill="#7DD3FC" font-size="9.5" font-weight="800">ПРОДАЛИ ЗА 200 ₴:</text>
+        <text id="cogsTxt" x="12" y="44" fill="#CBD5E1" font-size="11.5" font-weight="700">Собівартість: 100 ₴</text>
+        <text id="profTxt" x="12" y="70" fill="#34D399" font-size="17" font-weight="900">Прибуток: +100 ₴</text>
+        <text id="methodTag" x="12" y="90" fill="#FBBF24" font-size="9" font-weight="700">Метод FIFO (старі першими)</text>
+      </g>
+
+      <g transform="translate(216,138)">
+        <rect id="warnBox" width="188" height="102" rx="13" fill="#230E18" stroke="#FB7185" stroke-width="1.6"/>
+        <text x="12" y="20" fill="#FDA4AF" font-size="9.5" font-weight="800">РЕАЛЬНІСТЬ ЗАМІНИ:</text>
+        <text id="replTxt" x="12" y="43" fill="#E2E8F0" font-size="10.5" font-weight="700">Нова закупка: 160 ₴</text>
+        <text id="paperTxt" x="12" y="69" fill="#FB7185" font-size="15.5" font-weight="900">Ілюзія: +60 ₴!</text>
+        <text id="taxWarn" x="12" y="90" fill="#FDA4AF" font-size="8.8">Якщо виведеш дивіденди — з'їси склад</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="controls">
+    <div class="pills">
+      <div class="pill active" id="mFifo" onclick="setMethod('fifo')">📦 FIFO (старі 100 ₴)</div>
+      <div class="pill good" id="mAvg" onclick="setMethod('avg')">⚖️ Середньозважена</div>
+    </div>
+    <div class="slider-row">
+      <span>Ціна нової партії:</span>
+      <input type="range" id="infSlider" min="100" max="220" step="10" value="160" oninput="setNewPrice(this.value)">
+      <strong id="infLbl">160 ₴</strong>
+    </div>
+  </div>
+</div>
+
+<script>
+const OLD = 100, SELL = 200;
+let method = 'fifo';
+let newCost = 160;
+let playing = true;
+let offset = 0;
+
+function updateUI() {
+  document.getElementById('infLbl').textContent = newCost + ' ₴';
+  document.getElementById('newPrice1').textContent = newCost + ' ₴';
+  document.getElementById('newPrice2').textContent = newCost + ' ₴';
+  document.getElementById('mFifo').classList.toggle('active', method === 'fifo');
+  document.getElementById('mAvg').classList.toggle('active', method === 'avg');
+
+  const cogs = method === 'fifo' ? OLD : Math.round((OLD + newCost) / 2);
+  const profit = SELL - cogs;
+  const realCashProfit = SELL - newCost;
+  const paperGap = Math.max(0, profit - realCashProfit);
+
+  document.getElementById('cogsTxt').textContent = `Собівартість: ${cogs} ₴`;
+  document.getElementById('profTxt').textContent = `Прибуток: +${profit} ₴`;
+  document.getElementById('methodTag').textContent = method === 'fifo'
+    ? 'FIFO: списує найдешевшу стару партію'
+    : `Середня: (100 + ${newCost}) ÷ 2 = ${cogs} ₴`;
+
+  document.getElementById('claw').setAttribute('transform', method === 'fifo' ? 'translate(67,34)' : 'translate(210,34)');
+  document.getElementById('clawTxt').textContent = `СПИСУЄМО ${cogs} ₴`;
+
+  document.getElementById('replTxt').textContent = `Купити знову: ${newCost} ₴`;
+  document.getElementById('paperTxt').textContent = paperGap > 0 ? `«Паперовий»: +${paperGap} ₴` : 'Жодної ілюзії ✅';
+  document.getElementById('paperTxt').setAttribute('fill', paperGap > 30 ? '#FB7185' : paperGap > 0 ? '#FBBF24' : '#34D399');
+  document.getElementById('warnBox').setAttribute('stroke', paperGap > 30 ? '#FB7185' : paperGap > 0 ? '#FBBF24' : '#34D399');
+}
+
+function setMethod(m) { method = m; updateUI(); }
+function setNewPrice(v) { newCost = Number(v); updateUI(); }
+
+window.__finStageSync = function(stepIdx, isPlay) {
+  playing = !!isPlay;
+  setMethod(stepIdx >= 2 ? 'avg' : 'fifo');
+};
+
+function loop() {
+  if (playing) {
+    offset = (offset + 0.6) % 20;
+    document.getElementById('beltDash').setAttribute('stroke-dashoffset', (-offset).toFixed(1));
+  }
+  requestAnimationFrame(loop);
+}
+updateUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
