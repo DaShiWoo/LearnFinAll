@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
@@ -54,6 +55,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AiAgentAudit
 import com.example.data.model.StreakState
+import com.example.i18n.tr
+import com.example.settings.AppLanguage
+import com.example.settings.LocalAppLanguage
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.CodeTextStyle
@@ -80,41 +84,41 @@ data class RpgRankInfo(
     val progressToNext: Float
 )
 
-fun resolveRpgRank(totalXp: Int): RpgRankInfo {
+fun resolveRpgRank(totalXp: Int, language: AppLanguage = AppLanguage.UK): RpgRankInfo {
     val xp = totalXp.coerceAtLeast(0)
     return when {
         xp >= 1500 -> RpgRankInfo(
-            title = "CFO-Архітектор",
+            title = language.pick("CFO-Архітектор", "CFO Architect"),
             minXp = 1500,
             nextRankTitle = null,
             nextRankXp = null,
             progressToNext = 1f
         )
         xp >= 800 -> RpgRankInfo(
-            title = "Аудитор ШІ",
+            title = language.pick("Аудитор ШІ", "AI Auditor"),
             minXp = 800,
-            nextRankTitle = "CFO-Архітектор",
+            nextRankTitle = language.pick("CFO-Архітектор", "CFO Architect"),
             nextRankXp = 1500,
             progressToNext = ((xp - 800f) / 700f).coerceIn(0f, 1f)
         )
         xp >= 400 -> RpgRankInfo(
-            title = "Мисливець на баги",
+            title = language.pick("Мисливець на баги", "Bug Hunter"),
             minXp = 400,
-            nextRankTitle = "Аудитор ШІ",
+            nextRankTitle = language.pick("Аудитор ШІ", "AI Auditor"),
             nextRankXp = 800,
             progressToNext = ((xp - 400f) / 400f).coerceIn(0f, 1f)
         )
         xp >= 150 -> RpgRankInfo(
-            title = "Молодший аналітик",
+            title = language.pick("Молодший аналітик", "Junior Analyst"),
             minXp = 150,
-            nextRankTitle = "Мисливець на баги",
+            nextRankTitle = language.pick("Мисливець на баги", "Bug Hunter"),
             nextRankXp = 400,
             progressToNext = ((xp - 150f) / 250f).coerceIn(0f, 1f)
         )
         else -> RpgRankInfo(
-            title = "Стажер",
+            title = language.pick("Стажер", "Trainee"),
             minXp = 0,
-            nextRankTitle = "Молодший аналітик",
+            nextRankTitle = language.pick("Молодший аналітик", "Junior Analyst"),
             nextRankXp = 150,
             progressToNext = (xp / 150f).coerceIn(0f, 1f)
         )
@@ -129,10 +133,13 @@ fun FinDataTopHeader(
     isLibraryActive: Boolean = false,
     onOpenAudioClick: (() -> Unit)? = null,
     isAnyAudioEnabled: Boolean = true,
+    onOpenSettingsClick: (() -> Unit)? = null,
+    isSettingsActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val language = LocalAppLanguage.current
     val goalReached = streakState.completedTodayCount >= streakState.dailyGoal
-    val rankInfo = resolveRpgRank(streakState.totalXp)
+    val rankInfo = resolveRpgRank(streakState.totalXp, language)
 
     Surface(
         color = MaterialTheme.colorScheme.background,
@@ -184,7 +191,7 @@ fun FinDataTopHeader(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.LocalFireDepartment,
-                                contentDescription = "Поточна серія днів",
+                                contentDescription = tr("Поточна серія днів", "Current streak"),
                                 tint = if (streakState.currentStreak > 0) Amber400 else TextMuted,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -200,7 +207,7 @@ fun FinDataTopHeader(
                             )
                             Icon(
                                 imageVector = Icons.Filled.AcUnit,
-                                contentDescription = "Заморозка серії",
+                                contentDescription = tr("Заморозка серії", "Streak freeze"),
                                 tint = Sky400,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -223,14 +230,14 @@ fun FinDataTopHeader(
                         modifier = Modifier.testTag("daily_progress_pill")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             if (goalReached) {
                                 Icon(
                                     imageVector = Icons.Filled.CheckCircle,
-                                    contentDescription = "Денну ціль виконано",
+                                    contentDescription = tr("Денну ціль виконано", "Daily goal reached"),
                                     tint = Emerald400,
                                     modifier = Modifier.size(15.dp)
                                 )
@@ -243,7 +250,7 @@ fun FinDataTopHeader(
                                 )
                             }
                             Text(
-                                text = "${streakState.completedTodayCount}/${streakState.dailyGoal} сьог.",
+                                text = "${streakState.completedTodayCount}/${streakState.dailyGoal} ${tr("сьог.", "today")}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (goalReached) Emerald400 else TextPrimary
                             )
@@ -264,12 +271,12 @@ fun FinDataTopHeader(
                                 .testTag("header_audio_button")
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = if (isAnyAudioEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                                    contentDescription = "Налаштування звуку та музики",
+                                    contentDescription = tr("Налаштування звуку та музики", "Sound & music controls"),
                                     tint = if (isAnyAudioEnabled) Sky400 else TextMuted,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -291,13 +298,40 @@ fun FinDataTopHeader(
                                 .testTag("header_library_button")
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.LibraryBooks,
-                                    contentDescription = "База уроків та JSON",
+                                    contentDescription = tr("База уроків та JSON", "Lesson Library & JSON"),
                                     tint = if (isLibraryActive) Sky400 else TextSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (onOpenSettingsClick != null) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isSettingsActive) SkyContainer else Slate800,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSettingsActive) Sky400 else Slate700
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(onClick = onOpenSettingsClick)
+                                .testTag("header_settings_button")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = tr("Налаштування", "Settings"),
+                                    tint = if (isSettingsActive) Sky400 else TextSecondary,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -324,7 +358,7 @@ fun FinDataTopHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.MilitaryTech,
-                        contentDescription = "Поточний ранг",
+                        contentDescription = tr("Поточний ранг", "Current rank"),
                         tint = Emerald400,
                         modifier = Modifier.size(18.dp)
                     )
@@ -348,7 +382,7 @@ fun FinDataTopHeader(
                                 text = if (rankInfo.nextRankXp != null) {
                                     "${streakState.totalXp} / ${rankInfo.nextRankXp} XP"
                                 } else {
-                                    "${streakState.totalXp} XP · Макс."
+                                    "${streakState.totalXp} XP · ${tr("Макс.", "Max")}"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Emerald400,
@@ -396,7 +430,7 @@ fun CodeSnippetBox(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = language ?: "Код / Формула",
+                    text = language ?: tr("Код / Формула", "Code / Formula"),
                     style = MaterialTheme.typography.labelMedium,
                     color = Sky300
                 )
@@ -411,12 +445,12 @@ fun CodeSnippetBox(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.ContentCopy,
-                        contentDescription = "Копіювати код",
+                        contentDescription = tr("Копіювати код", "Copy code"),
                         tint = Sky400,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
-                        text = "Копіювати",
+                        text = tr("Копіювати", "Copy"),
                         style = MaterialTheme.typography.labelMedium,
                         color = Sky400
                     )
@@ -479,7 +513,7 @@ fun AiRedFlagCard(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.WarningAmber,
-                        contentDescription = "Попередження аудиту ШІ",
+                        contentDescription = tr("Попередження аудиту ШІ", "AI audit warning"),
                         tint = Amber400,
                         modifier = Modifier
                             .padding(6.dp)
@@ -488,7 +522,7 @@ fun AiRedFlagCard(
                 }
                 Column {
                     Text(
-                        text = "ДЕ ЧАСТО ЛАЖАЄ ШІ",
+                        text = tr("ДЕ ЧАСТО ЛАЖАЄ ШІ", "WHERE AI COMMONLY FAILS"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Amber400,
                         fontWeight = FontWeight.Bold
@@ -510,7 +544,7 @@ fun AiRedFlagCard(
             if (!compactMode && audit.redFlags.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Чекліст перед відправкою звіту:",
+                        text = tr("Чекліст перед відправкою звіту:", "Pre-report checklist:"),
                         style = MaterialTheme.typography.labelLarge,
                         color = TextPrimary
                     )
@@ -538,7 +572,7 @@ fun AiRedFlagCard(
                                 } else {
                                     Icons.Outlined.CheckBoxOutlineBlank
                                 },
-                                contentDescription = if (isChecked) "Перевірено" else "Не перевірено",
+                                contentDescription = if (isChecked) tr("Перевірено", "Checked") else tr("Не перевірено", "Unchecked"),
                                 tint = if (isChecked) Emerald400 else Rose400,
                                 modifier = Modifier
                                     .padding(top = 2.dp)
@@ -573,7 +607,7 @@ fun AiRedFlagCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Промпт для перевірки ШІ",
+                            text = tr("Промпт для перевірки ШІ", "AI Verification Prompt"),
                             style = MaterialTheme.typography.labelMedium,
                             color = Sky300
                         )
@@ -592,12 +626,12 @@ fun AiRedFlagCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.ContentCopy,
-                                    contentDescription = "Копіювати промпт",
+                                    contentDescription = tr("Копіювати промпт", "Copy prompt"),
                                     tint = Sky400,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "Копіювати промпт",
+                                    text = tr("Копіювати промпт", "Copy prompt"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Sky400
                                 )
@@ -621,7 +655,8 @@ fun StreakFreezeDialog(
     onUpdateDailyNewCardLimit: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val rankInfo = resolveRpgRank(streakState.totalXp)
+    val language = LocalAppLanguage.current
+    val rankInfo = resolveRpgRank(streakState.totalXp, language)
     val clampedLimit = streakState.dailyNewCardLimit.coerceIn(1, 5)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -639,7 +674,7 @@ fun StreakFreezeDialog(
                     tint = Sky400
                 )
                 Text(
-                    text = "Серія, ранг і заморозка",
+                    text = tr("Серія, ранг і заморозка", "Streak, Rank & Freeze"),
                     style = MaterialTheme.typography.titleLarge
                 )
             }
@@ -647,7 +682,10 @@ fun StreakFreezeDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "У тебе є ${streakState.graceDaysRemaining} із ${streakState.maxGraceDays} днів заморозки. Якщо пропустиш вечір через завал на роботі — серія не згорить у нуль.",
+                    text = tr(
+                        "У тебе є ${streakState.graceDaysRemaining} із ${streakState.maxGraceDays} днів заморозки. Якщо пропустиш вечір через завал на роботі — серія не згорить у нуль.",
+                        "You have ${streakState.graceDaysRemaining} of ${streakState.maxGraceDays} freeze days left. If you miss an evening during a busy workday, your streak stays safe."
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -667,11 +705,11 @@ fun StreakFreezeDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
-                                Text("Ранг", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                Text(tr("Ранг", "Rank"), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                                 Text(rankInfo.title, style = MaterialTheme.typography.titleMedium, color = Emerald400)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("Досвід", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                Text(tr("Досвід", "XP"), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                                 Text("${streakState.totalXp} XP", style = MaterialTheme.typography.titleMedium, color = Sky400)
                             }
                         }
@@ -680,15 +718,15 @@ fun StreakFreezeDialog(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
-                                Text("Поточна серія", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                                Text("${streakState.currentStreak} дн.", style = MaterialTheme.typography.titleMedium, color = Amber400)
+                                Text(tr("Поточна серія", "Current Streak"), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                Text("${streakState.currentStreak} ${tr("дн.", "d")}", style = MaterialTheme.typography.titleMedium, color = Amber400)
                             }
                             Column {
-                                Text("Рекорд", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                                Text("${streakState.bestStreak} дн.", style = MaterialTheme.typography.titleMedium, color = Emerald400)
+                                Text(tr("Рекорд", "Best"), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                Text("${streakState.bestStreak} ${tr("дн.", "d")}", style = MaterialTheme.typography.titleMedium, color = Emerald400)
                             }
                             Column {
-                                Text("Заморозка", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                Text(tr("Заморозка", "Freezes"), style = MaterialTheme.typography.labelSmall, color = TextMuted)
                                 Text("${streakState.graceDaysRemaining}/${streakState.maxGraceDays}", style = MaterialTheme.typography.titleMedium, color = Sky400)
                             }
                         }
@@ -709,12 +747,12 @@ fun StreakFreezeDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Ліміт нових карток на день",
+                                text = tr("Ліміт нових карток на день", "Daily New Card Limit"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Від 1 до 5, щоб не перевантажувати вечір",
+                                text = tr("Від 1 до 5, щоб не перевантажувати вечір", "1 to 5 cards so evenings stay light"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )
@@ -732,7 +770,7 @@ fun StreakFreezeDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Remove,
-                                    contentDescription = "Зменшити ліміт нових карток",
+                                    contentDescription = tr("Зменшити ліміт нових карток", "Decrease daily limit"),
                                     tint = if (clampedLimit > 1) Sky400 else TextMuted
                                 )
                             }
@@ -752,7 +790,7 @@ fun StreakFreezeDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Add,
-                                    contentDescription = "Збільшити ліміт нових карток",
+                                    contentDescription = tr("Збільшити ліміт нових карток", "Increase daily limit"),
                                     tint = if (clampedLimit < 5) Sky400 else TextMuted
                                 )
                             }
@@ -760,7 +798,10 @@ fun StreakFreezeDialog(
                     }
                 }
                 Text(
-                    text = "Порада: +1 день заморозки нараховується за кожні 5 днів серії або за бездоганне проходження Boss-аудиту (максимум 2).",
+                    text = tr(
+                        "Порада: +1 день заморозки нараховується за кожні 5 днів серії або за бездоганне проходження Boss-аудиту (максимум 2).",
+                        "Tip: +1 freeze day is earned every 5 streak days or for acing a Boss Audit (max 2)."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
@@ -774,7 +815,7 @@ fun StreakFreezeDialog(
                     .minimumInteractiveComponentSize()
                     .testTag("streak_dialog_close")
             ) {
-                Text("Зрозуміло")
+                Text(tr("Зрозуміло", "Got it"))
             }
         }
     )

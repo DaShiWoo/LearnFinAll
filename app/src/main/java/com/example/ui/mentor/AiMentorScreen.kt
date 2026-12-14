@@ -64,6 +64,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.mentor.VerificationTiers
+import com.example.i18n.LessonLocalizer
+import com.example.i18n.tr
+import com.example.settings.AppLanguage
+import com.example.settings.LocalAppLanguage
 import com.example.ui.components.CodeSnippetBox
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
@@ -84,11 +88,24 @@ import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
-private val QUICK_PROMPTS = listOf(
+private val QUICK_PROMPTS_UK = listOf(
     "Поясни як 5-річному" to "Поясни як 5-річному правило першої події ПДВ 20% в Україні на прикладі авансу 1,2 млн грн.",
     "Розбери великий SQL" to "Розбери, чому прямий LEFT JOIN _Document142 із таблицею payments множить виручку, і перевір CTE у пісочниці ua_1c_sales.",
     "Перевір DAX-міру" to "Чому міра Бонус = IF([Продажі] > 150000, [Продажі] * 0.1, 0) дає неправильний Total у матриці Power BI?",
-    "Норма ПКУ / НП(С)БО" to "Чи нараховуються курсові різниці за НП(С)БО 21 на валютний аванс (передоплату) постачальнику?"
+    "Норма ПКУ / НП(С)БО" to "Чи нараховуються курсові різниці за НП(С)БО 21 на валютний аванс (передоплату) постачальнику?",
+    "Хвиля 2: ROWS vs RANGE" to "Чому SUM(amount_uah) OVER (ORDER BY txn_date) стрибає на однакових датах у SQL і як це виправити через ROWS?",
+    "Хвиля 2: Unpivot & Drift" to "Чому Table.UnpivotOtherColumns та MissingField.UseNull кращі за жорсткий список місяців у Power Query?",
+    "Хвиля 2: 91 рах. і LTV" to "Куди списувати постійні ЗВВ (91 рахунок) при простої цеху за НП(С)БО 16 і чому LTV рахують від маржинального доходу?"
+)
+
+private val QUICK_PROMPTS_EN = listOf(
+    "Explain like I'm 5" to "Explain like I'm 5 the Ukrainian 20% VAT first-event rule using a 1.2M UAH advance payment example.",
+    "Dissect complex SQL" to "Explain why a direct LEFT JOIN between _Document142 and payments multiplies revenue, and verify the CTE in sandbox ua_1c_sales.",
+    "Audit a DAX measure" to "Why does Bonus = IF([Sales] > 150000, [Sales] * 0.1, 0) produce the wrong Total row in a Power BI matrix?",
+    "Tax / IFRS / NP(S)BO" to "Are FX exchange differences under NP(S)BO 21 accrued on a foreign-currency prepayment (advance) to a supplier?",
+    "Wave 2: ROWS vs RANGE" to "Why does SUM(amount_uah) OVER (ORDER BY txn_date) jump on duplicate dates in SQL and how does ROWS fix it?",
+    "Wave 2: Unpivot & Drift" to "Why are Table.UnpivotOtherColumns and MissingField.UseNull safer than hardcoded month lists in Power Query?",
+    "Wave 2: Acct 91 & LTV" to "Where do unallocated fixed overheads (Account 91) go during plant idle capacity under NP(S)BO 16, and why must LTV use Contribution Margin?"
 )
 
 @Composable
@@ -102,6 +119,8 @@ fun AiMentorScreen(
     mentorViewModel: AiMentorViewModel = viewModel()
 ) {
     val uiState by mentorViewModel.uiState.collectAsStateWithLifecycle()
+    val lang = LocalAppLanguage.current
+    val quickPrompts = if (lang == AppLanguage.EN) QUICK_PROMPTS_EN else QUICK_PROMPTS_UK
 
     LaunchedEffect(pendingPrefillPrompt) {
         if (!pendingPrefillPrompt.isNullOrBlank()) {
@@ -129,12 +148,12 @@ fun AiMentorScreen(
             ) {
                 Icon(
                     imageVector = Icons.Filled.AutoAwesome,
-                    contentDescription = "ШІ-Ментор",
+                    contentDescription = tr("ШІ-Ментор", "AI Mentor"),
                     tint = Sky400,
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "Верифікований ШІ-Ментор",
+                    text = tr("Верифікований ШІ-Ментор", "Verified AI Mentor"),
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold,
@@ -188,7 +207,7 @@ fun AiMentorScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.DeleteOutline,
-                            contentDescription = "Очистити чат",
+                            contentDescription = tr("Очистити чат", "Clear chat"),
                             tint = TextMuted,
                             modifier = Modifier.size(20.dp)
                         )
@@ -204,7 +223,7 @@ fun AiMentorScreen(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            QUICK_PROMPTS.forEachIndexed { idx, (label, prompt) ->
+            quickPrompts.forEachIndexed { idx, (label, prompt) ->
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = Slate800,
@@ -242,7 +261,7 @@ fun AiMentorScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.ErrorOutline,
-                        contentDescription = "Помилка",
+                        contentDescription = tr("Помилка", "Error"),
                         tint = Rose300,
                         modifier = Modifier.size(18.dp)
                     )
@@ -307,13 +326,13 @@ fun AiMentorScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "ЛОКАЛЬНА БАЗА ЗНАНЬ (OFFLINE FTS5)",
+                            text = tr("ЛОКАЛЬНА БАЗА ЗНАНЬ (OFFLINE FTS5)", "LOCAL KNOWLEDGE BASE (OFFLINE FTS5)"),
                             style = MaterialTheme.typography.labelSmall,
                             color = Emerald400,
                             fontWeight = FontWeight.Bold
                         )
                         TextButton(onClick = { mentorViewModel.clearOfflineHits() }) {
-                            Text("Сховати", color = TextMuted)
+                            Text(tr("Сховати", "Hide"), color = TextMuted)
                         }
                     }
                     uiState.offlineRagHits.forEach { hit ->
@@ -327,7 +346,7 @@ fun AiMentorScreen(
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
                                 Text(
-                                    text = "${hit.title} (${hit.module})",
+                                    text = "${LessonLocalizer.localizedTitle(hit.lessonId, hit.title, lang)} (${LessonLocalizer.localizedModule(hit.module, lang)})",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = Sky300
                                 )
@@ -359,13 +378,19 @@ fun AiMentorScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Запитай про SQL, 1С/BAS, DAX, Power Query або ПКУ",
+                            text = tr(
+                                "Запитай про SQL, 1С/BAS, DAX, Power Query або ПКУ",
+                                "Ask about SQL, 1C/BAS, DAX, Power Query, or Tax/IFRS"
+                            ),
                             style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Ментор звіряється з локальною базою FTS5, опціонально перевіряє норми через Google Search Grounding, запускає SQL у локальній SQLite-пісочниці й дає кнопку збереження в FSRS за 1 тап.",
+                            text = tr(
+                                "Ментор звіряється з локальною базою FTS5, опціонально перевіряє норми через Google Search Grounding, запускає SQL у локальній SQLite-пісочниці й дає кнопку збереження в FSRS за 1 тап.",
+                                "The Mentor checks the local FTS5 knowledge base, optionally verifies regulations via Google Search Grounding, runs SQL in the offline SQLite sandbox, and lets you save a 1-tap FSRS card."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
@@ -381,6 +406,10 @@ fun AiMentorScreen(
                         if (item.role == "user") {
                             UserPromptBubble(text = item.rawPrompt)
                         } else {
+                            val savedMsg = tr(
+                                "Картку збережено у FSRS (+10 XP) та проіндексовано!",
+                                "Card saved to FSRS (+10 XP) and indexed!"
+                            )
                             MentorAnswerCard(
                                 item = item,
                                 onCopyCode = onCopyCode,
@@ -392,7 +421,7 @@ fun AiMentorScreen(
                                         card = resp.oneTapFsrsCard,
                                         eli5 = resp.eli5
                                     ) {
-                                        onShowMessage("Картку збережено у FSRS (+10 XP) та проіндексовано!")
+                                        onShowMessage(savedMsg)
                                     }
                                 }
                             )
@@ -409,7 +438,10 @@ fun AiMentorScreen(
                 onValueChange = mentorViewModel::updateInput,
                 placeholder = {
                     Text(
-                        text = "Встав SQL/DAX або задай питання українською...",
+                        text = tr(
+                            "Встав SQL/DAX або задай питання українською...",
+                            "Paste SQL/DAX or ask a question in English..."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
@@ -445,15 +477,15 @@ fun AiMentorScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Search,
-                        contentDescription = "Офлайн база",
+                        contentDescription = tr("Офлайн база", "Offline Base"),
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
-                    Text("Офлайн база", style = MaterialTheme.typography.labelMedium)
+                    Text(tr("Офлайн база", "Offline Base"), style = MaterialTheme.typography.labelMedium)
                 }
 
                 Button(
-                    onClick = { mentorViewModel.sendPrompt() },
+                    onClick = { mentorViewModel.sendPrompt(language = lang) },
                     enabled = uiState.inputText.isNotBlank() && reqState !is MentorRequestState.Loading,
                     colors = ButtonDefaults.buttonColors(containerColor = Sky400, contentColor = OnSky),
                     shape = RoundedCornerShape(12.dp),
@@ -464,12 +496,12 @@ fun AiMentorScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Надіслати ментору",
+                        contentDescription = tr("Надіслати ментору", "Send to Mentor"),
                         modifier = Modifier.size(17.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Запитати Gemini",
+                        text = tr("Запитати Gemini", "Ask Gemini"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -480,32 +512,36 @@ fun AiMentorScreen(
 
     // Duplicate confirmation dialog for 1-Tap FSRS Save
     uiState.pendingDuplicateSave?.let { pending ->
+        val dupSavedMsg = tr("Картку збережено у FSRS (+10 XP)!", "Card saved to FSRS (+10 XP)!")
         AlertDialog(
             onDismissRequest = { mentorViewModel.dismissDuplicateDialog() },
             containerColor = Slate800,
             titleContentColor = TextPrimary,
             textContentColor = TextSecondary,
-            title = { Text("Схожа картка вже є в базі") },
+            title = { Text(tr("Схожа картка вже є в базі", "Similar card already exists")) },
             text = {
                 Text(
-                    "У базі вже знайдено близьку картку: «${pending.existingLessonTitle}». Все одно зберегти нову FSRS-картку «${pending.card.title}»?"
+                    tr(
+                        "У базі вже знайдено близьку картку: «${pending.existingLessonTitle}». Все одно зберегти нову FSRS-картку «${pending.card.title}»?",
+                        "A similar card already exists: \"${pending.existingLessonTitle}\". Save new FSRS card \"${pending.card.title}\" anyway?"
+                    )
                 )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         mentorViewModel.confirmDuplicateSave {
-                            onShowMessage("Картку збережено у FSRS (+10 XP)!")
+                            onShowMessage(dupSavedMsg)
                         }
                     },
                     modifier = Modifier.testTag("mentor_confirm_duplicate_save")
                 ) {
-                    Text("Зберегти все одно", color = Sky400)
+                    Text(tr("Зберегти все одно", "Save anyway"), color = Sky400)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { mentorViewModel.dismissDuplicateDialog() }) {
-                    Text("Скасувати", color = TextMuted)
+                    Text(tr("Скасувати", "Cancel"), color = TextMuted)
                 }
             }
         )
@@ -543,15 +579,15 @@ private fun MentorAnswerCard(
 
     val (tierLabel, tierBg, tierColor) = when (item.verificationTier) {
         VerificationTiers.VERIFIED_LOCAL_AND_SANDBOX ->
-            Triple("Перевірено: База + SQLite ✅", EmeraldContainer, Emerald400)
+            Triple(tr("Перевірено: База + SQLite ✅", "Verified: KB + SQLite ✅"), EmeraldContainer, Emerald400)
         VerificationTiers.VERIFIED_LOCAL_RAG ->
-            Triple("База FinData ✅", EmeraldContainer, Emerald400)
+            Triple(tr("База FinData ✅", "FinData KB ✅"), EmeraldContainer, Emerald400)
         VerificationTiers.VERIFIED_SEARCH_GROUNDED ->
             Triple("Google Search Grounded 🌐", SkyContainer, Sky300)
         VerificationTiers.INSUFFICIENT_CONTEXT ->
-            Triple("Потрібен контекст ❓", AmberContainer, Amber400)
+            Triple(tr("Потрібен контекст ❓", "Need Context ❓"), AmberContainer, Amber400)
         else ->
-            Triple("Загальні знання ⚠️", AmberContainer, Amber400)
+            Triple(tr("Загальні знання ⚠️", "General Knowledge ⚠️"), AmberContainer, Amber400)
     }
 
     Surface(
@@ -616,7 +652,7 @@ private fun MentorAnswerCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Уточнення: ${resp.missingContextQuestion}",
+                        text = tr("Уточнення: ${resp.missingContextQuestion}", "Clarification: ${resp.missingContextQuestion}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = Amber400,
                         modifier = Modifier.padding(10.dp)
@@ -629,7 +665,11 @@ private fun MentorAnswerCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                listOf("Як 5-річному", "Аналітик", "CFO").forEachIndexed { idx, tabTitle ->
+                listOf(
+                    tr("Як 5-річному", "ELI5"),
+                    tr("Аналітик", "Analyst"),
+                    "CFO"
+                ).forEachIndexed { idx, tabTitle ->
                     val selected = activeDepthTab == idx
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -689,7 +729,7 @@ private fun MentorAnswerCard(
                                     color = EmeraldContainer.copy(alpha = 0.7f)
                                 ) {
                                     Text(
-                                        text = "Правило: ${resp.eli5.oneRule}",
+                                        text = tr("Правило: ${resp.eli5.oneRule}", "Rule: ${resp.eli5.oneRule}"),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = TextPrimary,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
@@ -704,8 +744,8 @@ private fun MentorAnswerCard(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         resp.analystBreakdown.forEach { step ->
                             val (sBg, sText, sTag) = when (step.status.lowercase()) {
-                                "bug" -> Triple(RoseContainer, Rose300, "БАГ")
-                                "warn" -> Triple(AmberContainer, Amber400, "УВАГА")
+                                "bug" -> Triple(RoseContainer, Rose300, tr("БАГ", "BUG"))
+                                "warn" -> Triple(AmberContainer, Amber400, tr("УВАГА", "WARN"))
                                 else -> Triple(EmeraldContainer, Emerald400, "OK")
                             }
                             Surface(
@@ -770,7 +810,7 @@ private fun MentorAnswerCard(
                         if (resp.fixedTsql.isNotBlank()) {
                             CodeSnippetBox(
                                 code = resp.fixedTsql,
-                                language = "Виправлений код (T-SQL / DAX / M)",
+                                language = tr("Виправлений код (T-SQL / DAX / M)", "Fixed code (T-SQL / DAX / M)"),
                                 onCopyClick = onCopyCode
                             )
                         }
@@ -796,14 +836,14 @@ private fun MentorAnswerCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Джерела та цитати (${item.citations.size})",
+                                text = tr("Джерела та цитати (${item.citations.size})", "Sources & citations (${item.citations.size})"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Sky300,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Icon(
                                 imageVector = if (sourcesExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                contentDescription = "Розгорнути джерела",
+                                contentDescription = tr("Розгорнути джерела", "Toggle sources"),
                                 tint = Sky400,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -846,7 +886,10 @@ private fun MentorAnswerCard(
                             // Compliant Google Search Grounding query chips (searchEntryPoint attribution)
                             if (item.webSearchQueries.isNotEmpty()) {
                                 Text(
-                                    text = "Пошукові запити Google: ${item.webSearchQueries.joinToString(" · ")}",
+                                    text = tr(
+                                        "Пошукові запити Google: ${item.webSearchQueries.joinToString(" · ")}",
+                                        "Google search queries: ${item.webSearchQueries.joinToString(" · ")}"
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextMuted
                                 )
@@ -872,11 +915,11 @@ private fun MentorAnswerCard(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = "Збережено у FSRS",
+                            contentDescription = tr("Збережено у FSRS", "Saved to FSRS"),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Збережено в FSRS ✅ (Відкрити картку)")
+                        Text(tr("Збережено в FSRS ✅ (Відкрити картку)", "Saved to FSRS ✅ (Open Card)"))
                     }
                 } else {
                     Button(
@@ -894,12 +937,12 @@ private fun MentorAnswerCard(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.AddCircleOutline,
-                            contentDescription = "Зберегти у FSRS",
+                            contentDescription = tr("Зберегти у FSRS", "Save to FSRS"),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "+ У FSRS-картку (1 тап · +10 XP)",
+                            text = tr("+ У FSRS-картку (1 тап · +10 XP)", "+ Save FSRS Card (1 tap · +10 XP)"),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
                         )

@@ -102,7 +102,7 @@ class ExampleRobolectricTest {
       repo.initializeIfNeeded()
 
       val allLessons = db.lessonDao().getAllLessonsOnce()
-      assertEquals(18, allLessons.size)
+      assertEquals(30, allLessons.size)
       val existing = db.lessonDao().getLessonById("ua_fin_001_vat_first_event")
       assertEquals("Custom Existing Title", existing?.title)
       assertTrue(allLessons.any { it.id == "boss_w1_quarterly_audit" })
@@ -658,8 +658,8 @@ class ExampleRobolectricTest {
     assertEquals(PipelineHealthLevel.HEALTHY_EXACT, m2Solved.healthLevel)
     assertTrue(m2Solved.isSolved)
 
-    // Mission 3: 60-second Blitz pool, combo & missed cards tracking
-    assertEquals(14, BLITZ_CARD_POOL.size)
+    // Mission 3: 60-second Blitz pool (14 Wave 1 + 10 Wave 2 cards), combo & missed cards tracking
+    assertEquals(24, BLITZ_CARD_POOL.size)
     var session = BlitzSessionState(deck = BLITZ_CARD_POOL)
     // Answer first 8 cards correctly
     repeat(8) { idx ->
@@ -1024,7 +1024,7 @@ class ExampleRobolectricTest {
     }
     assertEquals(1, solvedPipelineCount)
 
-    // 4. Full 14-card Blitz deck perfection run + verification of every card's explanation
+    // 4. Full 24-card Blitz deck perfection run + verification of every card's explanation
     var session = BlitzSessionState(deck = BLITZ_CARD_POOL)
     BLITZ_CARD_POOL.forEach { card ->
       assertTrue(card.id > 0)
@@ -1033,8 +1033,8 @@ class ExampleRobolectricTest {
       session = applyBlitzAnswer(session, userSaidTrap = card.isTrap)
     }
     assertTrue(session.isDeckFinished)
-    assertEquals(14, session.correctCount)
-    assertEquals(14, session.answeredCount)
+    assertEquals(24, session.correctCount)
+    assertEquals(24, session.answeredCount)
     assertTrue(session.missedCards.isEmpty())
     assertEquals(3, session.maxComboMultiplier)
     assertTrue(session.score >= 3_600)

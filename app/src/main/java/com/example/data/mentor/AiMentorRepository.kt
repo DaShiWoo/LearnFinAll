@@ -10,6 +10,7 @@ import com.example.data.rag.UkQueryNormalizer
 import com.example.data.sandbox.SandboxResult
 import com.example.data.sandbox.SqlSandboxDatasets
 import com.example.data.sandbox.SqlSandboxEngine
+import com.example.settings.AppLanguage
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
@@ -96,7 +97,7 @@ class AiMentorRepository(
         text(
             """
             Ти — FinData Gym AI Mentor, суворий український фінансовий архітектор, аудитор даних (MS SQL, 1С/BAS, Power BI/DAX, Power Query, Excel) та експерт із ПКУ / НП(С)БО.
-            Відповідай ВИКЛЮЧНО українською мовою. Тон: чіткий, практичний, без води.
+            Мова відповіді визначається блоком [RESPONSE_LANGUAGE] у запиті користувача (за замовчуванням — українська; якщо вказано ENGLISH, відповідай виключно англійською мовою в усіх текстових полях JSON). Тон: чіткий, практичний, без води.
 
             АНТИ-ГАЛЮЦИНАЦІЙНІ ПРАВИЛА (ОБОВ'ЯЗКОВО):
             1. ПДВ 20% в Україні виділяється із суми з ПДВ як сума / 6 (або нетто = сума / 1.2), НІКОЛИ не 20% зверху від суми з ПДВ. Перша подія (п. 187.1 ПКУ): ПДВ нараховується за датою першої події (аванс АБО відвантаження), а дохід у P&L — лише за датою відвантаження/акту.
@@ -245,10 +246,14 @@ class AiMentorRepository(
         sessionId: String,
         rawPrompt: String,
         useGoogleGrounding: Boolean,
+        language: AppLanguage = AppLanguage.UK,
         onStatusUpdate: (String) -> Unit = {}
     ): MentorAnswerBundle = withContext(Dispatchers.IO) {
+        val isEn = language == AppLanguage.EN
         val trimmedPrompt = rawPrompt.trim()
-        require(trimmedPrompt.isNotBlank()) { "Введи запитання або встав фрагмент коду." }
+        require(trimmedPrompt.isNotBlank()) {
+            if (isEn) "Enter a question or paste a code snippet." else "Введи запитання або встав фрагмент коду."
+        }
 
         // Save user message immediately to Room history
         messageDao.insertMessage(
@@ -260,11 +265,13 @@ class AiMentorRepository(
         )
 
         // Tier 1: Local Ukrainian FTS5 RAG lookup
-        onStatusUpdate("Пошук у локальній базі знань (FTS5)...")
+        onStatusUpdate(
+            if (isEn) "Searching local knowledge base (FTS5)..." else "Пошук у локальній базі знань (FTS5)..."
+        )
         val localHits = localRag.searchTopChunks(trimmedPrompt, limit = 4)
         val localCitations = localHits.map { hit ->
             GroundingCitationDto(
-                title = "Локальна картка: ${hit.title}",
+                title = if (isEn) "Local card: ${hit.title}" else "Локальна картка: ${hit.title}",
                 uri = "findata://lesson/${hit.lessonId}",
                 sourceType = "local_kb"
             )
@@ -273,7 +280,7 @@ class AiMentorRepository(
         // Check Room verified_source_cache if Google Grounding is active or needed
         val isTaxOrNormQuery = isUaTaxQuery(trimmedPrompt)
         val shouldAttemptGrounding = useGoogleGrounding || (isTaxOrNormQuery && localHits.isEmpty())
-        val cacheKey = buildCacheHash(trimmedPrompt, shouldAttemptGrounding)
+        val cacheKey = buildCacheHash(trimmedPrompt, shouldAttemptGrounding, language)
         val now = System.currentTimeMillis()
 
         cacheDao.deleteExpired(now)
@@ -313,13 +320,24 @@ class AiMentorRepository(
         var searchEntryPointHtml: String? = null
 
         if (shouldAttemptGrounding) {
-            onStatusUpdate("Перевірка актуальних норм через Google Search Grounding...")
+            onStatusUpdate(
+                if (isEn) "Verifying current norms via Google Search Grounding..."
+                else "Перевірка актуальних норм через Google Search Grounding..."
+            )
             try {
-                val groundingPrompt = """
+                val groundingPrompt = if (isEn) {
+                    """
+                    Find and briefly verify current authoritative facts (citing official sources: Ukrainian Tax Code/zakon.rada.gov.ua, Microsoft Learn for T-SQL/DAX/Power Query, NP(S)BO) for this financial data analyst question:
+                    "$trimmedPrompt"
+                    Provide a concise factual summary (up to 180 words) in English.
+                    """.trimIndent()
+                } else {
+                    """
                     Знайди та коротко підтверди актуальні факти (з посиланнями на офіційні джерела: ПКУ/zakon.rada.gov.ua, Microsoft Learn для T-SQL/DAX/Power Query, НП(С)БО) для запитання українського фінансового аналітика:
                     "$trimmedPrompt"
                     Дай стислий фактичний конспект (до 180 слів) українською.
-                """.trimIndent()
+                    """.trimIndent()
+                }
 
                 val groundedResult = runWithFallback(
                     primary = primaryGroundedModel,
@@ -369,19 +387,24 @@ class AiMentorRepository(
         val assembledPrompt = buildStructuredPrompt(
             userPrompt = trimmedPrompt,
             localHits = localHits,
-            webSummary = webGroundingSummary
+            webSummary = webGroundingSummary,
+            language = language
         )
 
         // Route lighter ELI5 prompts directly to flash-lite or complex code/audit to hydrogen + flash-lite failover
         val useFastDirectly = !isComplexPrompt(trimmedPrompt) && webGroundingSummary.isBlank()
-        onStatusUpdate("Генерація структурованої відповіді Gemini...")
+        onStatusUpdate(
+            if (isEn) "Generating structured Gemini response..." else "Генерація структурованої відповіді Gemini..."
+        )
 
         var structuredJson = generateStructuredJson(
             prompt = assembledPrompt,
             preferFastModel = useFastDirectly
         )
         var parsedDto = parseStructuredResponse(structuredJson)
-            ?: throw IllegalStateException("Gemini повернув некоректний JSON-формат відповіді.")
+            ?: throw IllegalStateException(
+                if (isEn) "Gemini returned an invalid JSON response." else "Gemini повернув некоректний JSON-формат відповіді."
+            )
 
         // Tier 3: Closed-Loop SQLite Sandbox Verification (up to 2 self-correction rounds)
         var sqlVerified = false
@@ -393,7 +416,10 @@ class AiMentorRepository(
             var currentSql = candidateSql
             var round = 0
             while (round <= MAX_SANDBOX_SELF_CORRECTIONS) {
-                onStatusUpdate("Перевірка SQL у локальній SQLite пісочниці (спроба ${round + 1})...")
+                onStatusUpdate(
+                    if (isEn) "Verifying SQL in local SQLite sandbox (attempt ${round + 1})..."
+                    else "Перевірка SQL у локальній SQLite пісочниці (спроба ${round + 1})..."
+                )
                 val exec = sandboxEngine.executeQuery(currentSql, datasetId)
                 sandboxResult = exec
                 if (exec.success) {
@@ -447,7 +473,11 @@ class AiMentorRepository(
             if (sqlVerified) {
                 add(
                     GroundingCitationDto(
-                        title = "Перевірено в Offline SQLite (${sandboxResult?.rowCount ?: 0} рядк., ${sandboxResult?.executionMs ?: 0} мс)",
+                        title = if (isEn) {
+                            "Verified in Offline SQLite (${sandboxResult?.rowCount ?: 0} rows, ${sandboxResult?.executionMs ?: 0} ms)"
+                        } else {
+                            "Перевірено в Offline SQLite (${sandboxResult?.rowCount ?: 0} рядк., ${sandboxResult?.executionMs ?: 0} мс)"
+                        },
                         uri = "findata://sandbox/${finalDto.sandboxDatasetId.ifBlank { SqlSandboxDatasets.DATASET_UA_1C_SALES }}",
                         sourceType = "sandbox"
                     )
@@ -539,8 +569,16 @@ class AiMentorRepository(
     private fun buildStructuredPrompt(
         userPrompt: String,
         localHits: List<RagChunkHit>,
-        webSummary: String
+        webSummary: String,
+        language: AppLanguage = AppLanguage.UK
     ): String = buildString {
+        appendLine("[RESPONSE_LANGUAGE]")
+        if (language == AppLanguage.EN) {
+            appendLine("ENGLISH — Write ALL explanatory JSON fields (tldr, eli5, analyst_breakdown, cfo_impact, missing_context_question, one_tap_fsrs_card) in clear, natural English.")
+        } else {
+            appendLine("UKRAINIAN — Відповідай українською мовою в усіх текстових полях JSON.")
+        }
+        appendLine()
         appendLine("[USER_QUESTION]")
         appendLine(userPrompt)
         appendLine()
@@ -611,9 +649,13 @@ class AiMentorRepository(
     }
 
     companion object {
-        fun buildCacheHash(rawPrompt: String, grounded: Boolean): String {
+        fun buildCacheHash(
+            rawPrompt: String,
+            grounded: Boolean,
+            language: AppLanguage = AppLanguage.UK
+        ): String {
             val normalized = UkQueryNormalizer.normalizeForSearch(rawPrompt)
-            val keyMaterial = "$normalized|g=$grounded"
+            val keyMaterial = "$normalized|g=$grounded|lang=${language.code}"
             val digest = MessageDigest.getInstance("SHA-256").digest(keyMaterial.toByteArray(Charsets.UTF_8))
             return digest.joinToString("") { "%02x".format(it) }
         }

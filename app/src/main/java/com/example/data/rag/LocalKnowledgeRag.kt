@@ -74,7 +74,28 @@ object UkQueryNormalizer {
         "звезда" to listOf("зірк*", "star", "both", "довідник*"),
         "перепроведення" to listOf("перепроведен*", "medallion", "lookback", "задн*"),
         "ексель" to listOf("excel", "average", "xlookup", "sumifs"),
-        "ccc" to listOf("ccc", "dio", "dso", "dpo", "оборотн*")
+        "ccc" to listOf("ccc", "dio", "dso", "dpo", "оборотн*"),
+        "анпівот" to listOf("unpivot", "широк*", "power", "query", "місяц*"),
+        "unpivot" to listOf("unpivot", "анпівот", "широк*", "other", "columns"),
+        "папка" to listOf("folder", "combine", "schema", "drift", "excel", "дрейф*"),
+        "кіпфілтерс" to listOf("keepfilters", "removefilters", "calculate", "dax"),
+        "keepfilters" to listOf("keepfilters", "removefilters", "calculate", "dax"),
+        "тайм" to listOf("dim_date", "datesytd", "sameperiodlastyear", "календар*"),
+        "вертіпак" to listOf("vertipaq", "міра*", "стовпц*", "кардинальн*", "calculated"),
+        "vertipaq" to listOf("vertipaq", "міра*", "стовпц*", "кардинальн*", "calculated"),
+        "віконні" to listOf("row_number", "lag", "partition", "over", "вікон*"),
+        "кумулятивна" to listOf("rows", "range", "unbounded", "preceding", "наростаюч*"),
+        "наростаюча" to listOf("rows", "range", "unbounded", "preceding", "кумулятив*"),
+        "беззбитковість" to listOf("cvp", "breakeven", "маржинальн*", "постійн*", "мікс*"),
+        "breakeven" to listOf("cvp", "беззбитков*", "маржинальн*", "постійн*", "мікс*"),
+        "червоне" to listOf("сторно", "осв", "баланс*", "актив*", "пасив*", "631"),
+        "осв" to listOf("осв", "баланс*", "сторно", "631", "361", "актив*", "пасив*"),
+        "юніт" to listOf("ltv", "cac", "romi", "payback", "churn", "відтік*"),
+        "romi" to listOf("romi", "ltv", "cac", "payback", "юніт*"),
+        "91" to listOf("загальновиробнич*", "нпсбо", "собіварт*", "простій*", "накладн*"),
+        "накладні" to listOf("загальновиробнич*", "91", "нпсбо", "собіварт*", "простій*"),
+        "простій" to listOf("простій*", "91", "загальновиробнич*", "нпсбо", "собіварт*"),
+        "простої" to listOf("простій*", "91", "загальновиробнич*", "нпсбо", "собіварт*")
     )
 
     private val stopWords = setOf(
@@ -219,18 +240,47 @@ class LocalKnowledgeRag(
         }
     }
 
-    suspend fun indexLesson(lesson: Lesson) = withContext(Dispatchers.IO) {
+    suspend fun indexLesson(lesson: Lesson) = upsertLessonChunks(listOf(lesson))
+
+    suspend fun upsertLessonChunks(lessons: List<Lesson>) = withContext(Dispatchers.IO) {
+        upsertLessonChunksInCurrentTransaction(lessons)
+    }
+
+    /**
+     * Runs on the caller's thread so it can safely execute inside Room's `database.withTransaction { ... }`
+     * without switching to Dispatchers.IO (which would deadlock on the SQLite connection lock).
+     */
+    fun upsertLessonChunksInCurrentTransaction(lessons: List<Lesson>) {
+        if (lessons.isEmpty()) return
         val ftsAvailable = isFts5Available()
-        db.beginTransaction()
+        val startedOwnTx = !db.inTransaction()
+        if (startedOwnTx) {
+            db.beginTransaction()
+        }
         try {
-            if (ftsAvailable) {
-                db.execSQL("DELETE FROM kb_chunks_fts WHERE sourceLessonId = ?", arrayOf(lesson.id))
+            for (lesson in lessons) {
+                if (ftsAvailable) {
+                    runCatching {
+                        db.execSQL("DELETE FROM kb_chunks_fts WHERE sourceLessonId = ?", arrayOf(lesson.id))
+                    }
+                }
+                db.execSQL("DELETE FROM kb_chunks_plain WHERE sourceLessonId = ?", arrayOf(lesson.id))
+                insertLessonChunksInternal(lesson, ftsAvailable)
             }
-            db.execSQL("DELETE FROM kb_chunks_plain WHERE sourceLessonId = ?", arrayOf(lesson.id))
-            insertLessonChunksInternal(lesson, ftsAvailable)
-            db.setTransactionSuccessful()
+            if (startedOwnTx) {
+                db.setTransactionSuccessful()
+            }
         } finally {
-            db.endTransaction()
+            if (startedOwnTx) {
+                db.endTransaction()
+            }
+        }
+    }
+
+    suspend fun countPlainChunks(): Int = withContext(Dispatchers.IO) {
+        FinDataDatabase.ensureRagTables(db)
+        db.query("SELECT COUNT(*) FROM kb_chunks_plain").use { cursor ->
+            if (cursor.moveToFirst()) cursor.getInt(0) else 0
         }
     }
 

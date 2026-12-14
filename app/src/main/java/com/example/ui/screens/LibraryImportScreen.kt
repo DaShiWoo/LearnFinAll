@@ -60,6 +60,10 @@ import com.example.data.model.Lesson
 import com.example.data.model.LessonProgress
 import com.example.data.model.LessonStatus
 import com.example.data.seed.SeedLessons
+import com.example.i18n.LessonLocalizer
+import com.example.i18n.tr
+import com.example.settings.AppLanguage
+import com.example.settings.LocalAppLanguage
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.CodeTextStyle
@@ -82,29 +86,41 @@ import com.example.ui.theme.TextSecondary
 
 private data class WaveMeta(
     val waveNumber: Int,
-    val title: String,
-    val subtitle: String,
-    val emptyHint: String
+    val titleUk: String,
+    val titleEn: String,
+    val subtitleUk: String,
+    val subtitleEn: String,
+    val emptyHintUk: String,
+    val emptyHintEn: String
 )
 
 private val waveMetas = listOf(
     WaveMeta(
         waveNumber = 1,
-        title = "Хвиля 1: Швидка користь",
-        subtitle = "Найчастіші пастки в SQL, Power Query, Power BI та P&L",
-        emptyHint = "Базові уроки Хвилі 1 завантажуються автоматично."
+        titleUk = "Хвиля 1: Швидка користь",
+        titleEn = "Wave 1: Quick Wins",
+        subtitleUk = "Найчастіші пастки в SQL, Power Query, Power BI та P&L",
+        subtitleEn = "Most frequent traps in SQL, Power Query, Power BI & P&L",
+        emptyHintUk = "Базові уроки Хвилі 1 завантажуються автоматично.",
+        emptyHintEn = "Core Wave 1 lessons load automatically."
     ),
     WaveMeta(
         waveNumber = 2,
-        title = "Хвиля 2: Моделі та облік",
-        subtitle = "DAX-контексти, бюджетування, юніт-економіка та Excel-моделі",
-        emptyHint = "Додай пакети уроків Хвилі 2 через кнопку «Імпорт уроків (JSON)» вище."
+        titleUk = "Хвиля 2: Моделі та облік",
+        titleEn = "Wave 2: Data Models & Accounting",
+        subtitleUk = "Unpivot, DAX CALCULATE, віконні функції SQL, CVP, ОСВ та рахунок 91",
+        subtitleEn = "Unpivot, DAX CALCULATE, SQL Window Functions, CVP, OSV & Account 91",
+        emptyHintUk = "Додай пакети уроків Хвилі 2 через кнопку «Імпорт JSON» вище.",
+        emptyHintEn = "Add Wave 2 lesson packs via the Import JSON button above."
     ),
     WaveMeta(
         waveNumber = 3,
-        title = "Хвиля 3: Глибина та архітектура",
-        subtitle = "DWH, індекси MS SQL, оптимізація та архітектура корпоративних даних",
-        emptyHint = "Розширюй базу власними JSON-пакетами для просунутих тем архітектури."
+        titleUk = "Хвиля 3: Глибина та архітектура",
+        titleEn = "Wave 3: Depth & Architecture",
+        subtitleUk = "DWH, індекси MS SQL, оптимізація та архітектура корпоративних даних",
+        subtitleEn = "DWH, MS SQL indexing, optimization & enterprise data architecture",
+        emptyHintUk = "Розширюй базу власними JSON-пакетами для просунутих тем архітектури.",
+        emptyHintEn = "Expand your library with custom JSON packs for advanced architecture topics."
     )
 )
 
@@ -121,13 +137,20 @@ fun LibraryImportScreen(
     onPickJsonFile: () -> Unit,
     onExportProgressFile: () -> Unit,
     onCopyBackupToClipboard: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isWave2AutoUnlocked: Boolean = false
 ) {
     val expandedModules = remember { mutableStateMapOf<String, Boolean>() }
+    val lang = LocalAppLanguage.current
 
     val totalLessons = lessons.size
     val masteredCount = lessons.count { progressMap[it.id]?.status == LessonStatus.MASTERED }
     val overallProgress = if (totalLessons > 0) masteredCount.toFloat() / totalLessons else 0f
+    val wave2LessonsAll = lessons.filter { it.wave == 2 }
+    val wave2Mastered = wave2LessonsAll.count {
+        val s = progressMap[it.id]?.status
+        s == LessonStatus.MASTERED || s == LessonStatus.REVIEW
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -153,12 +176,15 @@ fun LibraryImportScreen(
                     ) {
                         Column {
                             Text(
-                                text = "Твоя база знань",
+                                text = tr("Твоя база знань", "Your Knowledge Library"),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Засвоєно $masteredCount з $totalLessons уроків",
+                                text = tr(
+                                    "Засвоєно $masteredCount з $totalLessons уроків",
+                                    "Mastered $masteredCount of $totalLessons lessons"
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -187,6 +213,44 @@ fun LibraryImportScreen(
                         strokeCap = StrokeCap.Round
                     )
 
+                    if (wave2LessonsAll.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = SkyContainer.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, Sky400.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("wave2_summary_badge")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = tr(
+                                        "Хвиля 2 · $wave2Mastered / ${wave2LessonsAll.size}",
+                                        "Wave 2 · $wave2Mastered / ${wave2LessonsAll.size}"
+                                    ),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Sky300,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isWave2AutoUnlocked) {
+                                        tr("У черзі дня", "In daily queue")
+                                    } else {
+                                        tr("Після Боса Хвилі 1", "After Wave 1 Boss")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isWave2AutoUnlocked) Emerald400 else TextSecondary
+                                )
+                            }
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -211,7 +275,7 @@ fun LibraryImportScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Імпорт JSON",
+                                text = tr("Імпорт JSON", "Import JSON"),
                                 style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1
                             )
@@ -235,7 +299,7 @@ fun LibraryImportScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Експорт JSON",
+                                text = tr("Експорт JSON", "Export JSON"),
                                 style = MaterialTheme.typography.labelLarge,
                                 maxLines = 1
                             )
@@ -247,7 +311,10 @@ fun LibraryImportScreen(
                         horizontalArrangement = Arrangement.End
                     ) {
                         Text(
-                            text = "Швидко скопіювати бекап прогресу в буфер",
+                            text = tr(
+                                "Швидко скопіювати бекап прогресу в буфер",
+                                "Quickly copy progress backup to clipboard"
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = Sky300,
                             modifier = Modifier
@@ -270,6 +337,8 @@ fun LibraryImportScreen(
                     waveLessons = waveLessons,
                     progressMap = progressMap,
                     expandedModules = expandedModules,
+                    isWave2AutoUnlocked = isWave2AutoUnlocked,
+                    lang = lang,
                     onOpenLesson = onOpenLesson,
                     onOpenImport = onOpenImportDialog
                 )
@@ -293,6 +362,8 @@ private fun WaveSectionCard(
     waveLessons: List<Lesson>,
     progressMap: Map<String, LessonProgress>,
     expandedModules: MutableMap<String, Boolean>,
+    isWave2AutoUnlocked: Boolean,
+    lang: AppLanguage,
     onOpenLesson: (String) -> Unit,
     onOpenImport: () -> Unit
 ) {
@@ -307,15 +378,26 @@ private fun WaveSectionCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = wave.title,
+                    text = tr(wave.titleUk, wave.titleEn),
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary
                 )
                 Text(
-                    text = wave.subtitle,
+                    text = tr(wave.subtitleUk, wave.subtitleEn),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
+                if (wave.waveNumber == 2 && waveLessons.isNotEmpty() && !isWave2AutoUnlocked) {
+                    Text(
+                        text = tr(
+                            "Доступно в авто-черзі після Боса Хвилі 1 (або відкрий вручну)",
+                            "Auto-unlocks after Wave 1 Boss (or open manually anytime)"
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Sky300,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
             }
             if (waveLessons.isNotEmpty()) {
                 Text(
@@ -342,7 +424,7 @@ private fun WaveSectionCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = wave.emptyHint,
+                        text = tr(wave.emptyHintUk, wave.emptyHintEn),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                         modifier = Modifier.weight(1f)
@@ -352,14 +434,14 @@ private fun WaveSectionCard(
                         onClick = onOpenImport,
                         modifier = Modifier.testTag("wave_${wave.waveNumber}_import_btn")
                     ) {
-                        Text("Додати", color = Sky400)
+                        Text(tr("Додати", "Add"), color = Sky400)
                     }
                 }
             }
         } else {
             modulesGrouped.forEach { (moduleName, moduleLessons) ->
                 val moduleKey = "${wave.waveNumber}_$moduleName"
-                val isExpanded = expandedModules[moduleKey] ?: (wave.waveNumber == 1)
+                val isExpanded = expandedModules[moduleKey] ?: (wave.waveNumber <= 2)
                 val moduleDone = moduleLessons.count { progressMap[it.id]?.status == LessonStatus.MASTERED }
                 val moduleFraction = moduleDone.toFloat() / moduleLessons.size.coerceAtLeast(1)
 
@@ -388,7 +470,7 @@ private fun WaveSectionCard(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = moduleName,
+                                        text = LessonLocalizer.localizedModule(moduleName, lang),
                                         style = MaterialTheme.typography.titleMedium,
                                         color = TextPrimary,
                                         maxLines = 1,
@@ -414,7 +496,7 @@ private fun WaveSectionCard(
 
                             Icon(
                                 imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                contentDescription = if (isExpanded) "Згорнути модуль" else "Розгорнути модуль",
+                                contentDescription = if (isExpanded) tr("Згорнути модуль", "Collapse module") else tr("Розгорнути модуль", "Expand module"),
                                 tint = TextMuted
                             )
                         }
@@ -426,6 +508,7 @@ private fun WaveSectionCard(
                                     LessonLibraryRow(
                                         lesson = lesson,
                                         status = progressMap[lesson.id]?.status ?: LessonStatus.NEW,
+                                        lang = lang,
                                         onClick = { onOpenLesson(lesson.id) }
                                     )
                                 }
@@ -442,6 +525,7 @@ private fun WaveSectionCard(
 private fun LessonLibraryRow(
     lesson: Lesson,
     status: LessonStatus,
+    lang: AppLanguage,
     onClick: () -> Unit
 ) {
     Row(
@@ -458,7 +542,7 @@ private fun LessonLibraryRow(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = lesson.title,
+                text = LessonLocalizer.localizedTitle(lesson, lang),
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextPrimary,
                 fontWeight = FontWeight.Medium
@@ -474,12 +558,12 @@ private fun LessonLibraryRow(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Bedtime,
-                            contentDescription = "Підходить для режиму втоми",
+                            contentDescription = tr("Підходить для режиму втоми", "Suitable for low-energy mode"),
                             tint = Emerald400,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "2 хв",
+                            text = tr("2 хв", "2 min"),
                             style = MaterialTheme.typography.labelSmall,
                             color = Emerald400
                         )
@@ -487,7 +571,7 @@ private fun LessonLibraryRow(
                 }
                 if (lesson.isCustom) {
                     Text(
-                        text = "Імпортовано",
+                        text = tr("Імпортовано", "Imported"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Sky300
                     )
@@ -496,9 +580,9 @@ private fun LessonLibraryRow(
         }
 
         val (badgeText, badgeBg, badgeFg, badgeIcon) = when (status) {
-            LessonStatus.MASTERED -> Quad("Засвоєно", EmeraldContainer, Emerald400, Icons.Filled.CheckCircle)
-            LessonStatus.REVIEW -> Quad("Повторити", AmberContainer, Amber400, Icons.Filled.Replay)
-            LessonStatus.NEW -> Quad("Новий", Slate850, TextSecondary, null)
+            LessonStatus.MASTERED -> Quad(tr("Засвоєно", "Mastered"), EmeraldContainer, Emerald400, Icons.Filled.CheckCircle)
+            LessonStatus.REVIEW -> Quad(tr("Повторити", "Review"), AmberContainer, Amber400, Icons.Filled.Replay)
+            LessonStatus.NEW -> Quad(tr("Новий", "New"), Slate850, TextSecondary, null)
         }
         Surface(
             shape = RoundedCornerShape(8.dp),
@@ -546,7 +630,7 @@ private fun JsonImportDialog(
         textContentColor = TextSecondary,
         title = {
             Text(
-                text = "Імпорт уроків або бекапу (JSON)",
+                text = tr("Імпорт уроків або бекапу (JSON)", "Import Lessons or Backup (JSON)"),
                 style = MaterialTheme.typography.titleLarge
             )
         },
@@ -556,7 +640,10 @@ private fun JsonImportDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Завантаж .json файл або встав масив нових уроків у поле нижче.",
+                    text = tr(
+                        "Завантаж .json файл або встав масив нових уроків у поле нижче.",
+                        "Load a .json file or paste an array of new lessons below."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -581,7 +668,7 @@ private fun JsonImportDialog(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text("Файл .json", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        Text(tr("Файл .json", ".json File"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     }
 
                     OutlinedButton(
@@ -600,7 +687,7 @@ private fun JsonImportDialog(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
-                        Text("Приклад", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                        Text(tr("Приклад", "Sample"), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     }
                 }
 
@@ -650,7 +737,7 @@ private fun JsonImportDialog(
                 onClick = onDismiss,
                 modifier = Modifier.testTag("import_dialog_cancel")
             ) {
-                Text("Скасувати", color = TextMuted)
+                Text(tr("Скасувати", "Cancel"), color = TextMuted)
             }
         },
         confirmButton = {
@@ -663,7 +750,7 @@ private fun JsonImportDialog(
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.testTag("import_dialog_confirm")
             ) {
-                Text("Імпортувати")
+                Text(tr("Імпортувати", "Import"))
             }
         }
     )

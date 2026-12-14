@@ -526,6 +526,9 @@ class ViewportCalibrationManager(
  */
 @Composable
 fun VectorScaledViewport(
+    uiScaleMultiplier: Float = 1.0f,
+    fontScaleMultiplier: Float = 1.0f,
+    recalibrationNonce: Int = 0,
     measurer: ViewportPixelMeasurer = AndroidViewportPixelMeasurer,
     content: @Composable () -> Unit
 ) {
@@ -545,17 +548,25 @@ fun VectorScaledViewport(
         isLandscape,
         configuration.screenWidthDp,
         configuration.screenHeightDp,
-        configuration.densityDpi
+        configuration.densityDpi,
+        recalibrationNonce
     ) {
         val snapshot = measurer.measure(context)
         val profile = calibrationManager.resolveProfile(snapshot)
         calibrationManager.toActiveMetrics(profile, isLandscape = isLandscape)
     }
 
-    val vectorDensity = remember(activeMetrics.calibratedDensity, currentDensity.fontScale) {
+    val safeUiScale = uiScaleMultiplier.coerceIn(0.85f, 1.25f)
+    val safeFontScale = fontScaleMultiplier.coerceIn(0.85f, 1.35f)
+    val vectorDensity = remember(
+        activeMetrics.calibratedDensity,
+        currentDensity.fontScale,
+        safeUiScale,
+        safeFontScale
+    ) {
         Density(
-            density = activeMetrics.calibratedDensity,
-            fontScale = currentDensity.fontScale
+            density = activeMetrics.calibratedDensity * safeUiScale,
+            fontScale = currentDensity.fontScale * safeFontScale
         )
     }
 

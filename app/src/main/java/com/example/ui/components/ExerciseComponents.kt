@@ -53,6 +53,9 @@ import com.example.data.model.FsrsRating
 import com.example.data.model.ScenarioOption
 import com.example.data.model.ScenarioQuestion
 import com.example.data.model.VisualSpec
+import com.example.i18n.tr
+import com.example.settings.AppLanguage
+import com.example.settings.LocalAppLanguage
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.CodeTextStyle
@@ -86,12 +89,24 @@ fun formatFsrsIntervalUkrainian(days: Int): String {
     }
 }
 
+fun formatFsrsInterval(days: Int, language: AppLanguage): String {
+    if (language == AppLanguage.UK) return formatFsrsIntervalUkrainian(days)
+    return when {
+        days <= 1 -> "1 day"
+        days < 14 -> "$days days"
+        days < 30 -> "${days / 7}w"
+        days < 365 -> "${(days / 30).coerceAtLeast(1)}mo"
+        else -> "${(days / 365).coerceAtLeast(1)}y"
+    }
+}
+
 @Composable
 fun FsrsRatingBar(
     intervalPreviews: Map<FsrsRating, Int>,
     onRate: (FsrsRating) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -99,7 +114,7 @@ fun FsrsRatingBar(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            text = "ЯК ЗАЙШЛА ЦЯ ТЕМА? (FSRS-ПОВТОРЕННЯ)",
+            text = tr("ЯК ЗАЙШЛА ЦЯ ТЕМА? (FSRS-ПОВТОРЕННЯ)", "HOW WELL DID IT CLICK? (FSRS REVIEW)"),
             style = MaterialTheme.typography.labelSmall,
             color = TextMuted,
             fontWeight = FontWeight.Bold
@@ -109,8 +124,8 @@ fun FsrsRatingBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FsrsRatingButton(
-                title = "Знову",
-                intervalText = formatFsrsIntervalUkrainian(intervalPreviews[FsrsRating.AGAIN] ?: 1),
+                title = tr("Знову", "Again"),
+                intervalText = formatFsrsInterval(intervalPreviews[FsrsRating.AGAIN] ?: 1, lang),
                 accentColor = Rose300,
                 containerColor = RoseContainer,
                 onClick = { onRate(FsrsRating.AGAIN) },
@@ -119,8 +134,8 @@ fun FsrsRatingBar(
                     .testTag("fsrs_rate_again")
             )
             FsrsRatingButton(
-                title = "Важко",
-                intervalText = formatFsrsIntervalUkrainian(intervalPreviews[FsrsRating.HARD] ?: 1),
+                title = tr("Важко", "Hard"),
+                intervalText = formatFsrsInterval(intervalPreviews[FsrsRating.HARD] ?: 1, lang),
                 accentColor = Amber400,
                 containerColor = AmberContainer,
                 onClick = { onRate(FsrsRating.HARD) },
@@ -134,8 +149,8 @@ fun FsrsRatingBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             FsrsRatingButton(
-                title = "Добре",
-                intervalText = formatFsrsIntervalUkrainian(intervalPreviews[FsrsRating.GOOD] ?: 3),
+                title = tr("Добре", "Good"),
+                intervalText = formatFsrsInterval(intervalPreviews[FsrsRating.GOOD] ?: 3, lang),
                 accentColor = Sky400,
                 containerColor = SkyContainer,
                 onClick = { onRate(FsrsRating.GOOD) },
@@ -144,8 +159,8 @@ fun FsrsRatingBar(
                     .testTag("fsrs_rate_good")
             )
             FsrsRatingButton(
-                title = "Легко",
-                intervalText = formatFsrsIntervalUkrainian(intervalPreviews[FsrsRating.EASY] ?: 7),
+                title = tr("Легко", "Easy"),
+                intervalText = formatFsrsInterval(intervalPreviews[FsrsRating.EASY] ?: 7, lang),
                 accentColor = Emerald400,
                 containerColor = EmeraldContainer,
                 onClick = { onRate(FsrsRating.EASY) },
@@ -224,7 +239,7 @@ fun BugHunterExerciseView(
                 modifier = Modifier.size(18.dp)
             )
             Text(
-                text = "ПОЛЮВАННЯ НА БАГ (BUG HUNTER)",
+                text = tr("ПОЛЮВАННЯ НА БАГ (BUG HUNTER)", "BUG HUNTER CHALLENGE"),
                 style = MaterialTheme.typography.labelSmall,
                 color = Amber400,
                 fontWeight = FontWeight.Bold
@@ -294,7 +309,7 @@ fun BugHunterExerciseView(
                         if (showBugHighlight) {
                             Icon(
                                 imageVector = Icons.Filled.BugReport,
-                                contentDescription = "Баг знайдено",
+                                contentDescription = tr("Баг знайдено", "Bug found"),
                                 tint = Emerald400,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -311,12 +326,15 @@ fun BugHunterExerciseView(
                 border = BorderStroke(1.dp, Rose400.copy(alpha = 0.6f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                    Text(
-                        text = "Рядок #$tappedLineNo виглядає безпечно — придивись уважніше до логіки з'єднання чи формули.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Rose300,
-                        modifier = Modifier.padding(12.dp)
-                    )
+                Text(
+                    text = tr(
+                        "Рядок #$tappedLineNo виглядає безпечно — придивись уважніше до логіки з'єднання чи формули.",
+                        "Line #$tappedLineNo looks safe — check the join, filter, or formula logic closer."
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Rose300,
+                    modifier = Modifier.padding(12.dp)
+                )
             }
         }
 
@@ -345,7 +363,7 @@ fun BugHunterExerciseView(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Баг спіймано!",
+                                text = tr("Баг спіймано!", "Bug caught!"),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = Emerald400
                             )
@@ -402,9 +420,9 @@ fun BossAuditExerciseView(
             )
             Text(
                 text = if (rewardAlreadyClaimed && !rewardClaimedDuringAttempt) {
-                    "BOSS-АУДИТ (НАГОРОДУ ВЖЕ ОТРИМАНО)"
+                    tr("BOSS-АУДИТ (НАГОРОДУ ВЖЕ ОТРИМАНО)", "BOSS AUDIT (REWARD CLAIMED)")
                 } else {
-                    "BOSS-АУДИТ (+150 XP ТА +1 ЗАМОРОЗКА)"
+                    tr("BOSS-АУДИТ (+150 XP ТА +1 ЗАМОРОЗКА)", "BOSS AUDIT (+150 XP & +1 FREEZE)")
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = Rose400,
@@ -434,7 +452,10 @@ fun BossAuditExerciseView(
                     color = Amber400
                 )
                 Text(
-                    text = "Познач усі пункти, де ШІ або звіт спотворив цифри:",
+                    text = tr(
+                        "Познач усі пункти, де ШІ або звіт спотворив цифри:",
+                        "Check every line where AI or the report distorted the numbers:"
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
@@ -545,7 +566,10 @@ fun BossAuditExerciseView(
                     .testTag("boss_audit_submit_button")
             ) {
                 Text(
-                    text = "Перевірити аудит (${selectedIds.size} обрано)",
+                    text = tr(
+                        "Перевірити аудит (${selectedIds.size} обрано)",
+                        "Verify Audit (${selectedIds.size} selected)"
+                    ),
                     style = MaterialTheme.typography.titleMedium
                 )
             }
@@ -568,11 +592,20 @@ fun BossAuditExerciseView(
                     Text(
                         text = when {
                             foundAllSabotagesCleanly && rewardClaimedDuringAttempt ->
-                                "Ідеальний аудит! +150 XP та +1 Заморозка серії"
+                                tr(
+                                    "Ідеальний аудит! +150 XP та +1 Заморозка серії",
+                                    "Flawless audit! +150 XP & +1 Streak Freeze"
+                                )
                             foundAllSabotagesCleanly ->
-                                "Ідеальний аудит! (Бонус +150 XP за цього боса вже отримано раніше)"
+                                tr(
+                                    "Ідеальний аудит! (Бонус +150 XP за цього боса вже отримано раніше)",
+                                    "Flawless audit! (+150 XP bonus for this boss was already claimed)"
+                                )
                             else ->
-                                "Частину пасток пропущено — дивись розбір вище"
+                                tr(
+                                    "Частину пасток пропущено — дивись розбір вище",
+                                    "Some traps were missed — review the breakdown above"
+                                )
                         },
                         style = MaterialTheme.typography.titleSmall,
                         color = if (foundAllSabotagesCleanly) Emerald400 else Amber400
@@ -599,7 +632,7 @@ fun BossAuditExerciseView(
                         .minimumInteractiveComponentSize()
                         .testTag("boss_audit_retry_button")
                 ) {
-                    Text("Пройти аудит ще раз", style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Пройти аудит ще раз", "Retry Audit"), style = MaterialTheme.typography.titleSmall)
                 }
             }
 
@@ -629,7 +662,11 @@ fun ScenarioChoiceExerciseView(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = if (isQuickAudit) "ШВИДКИЙ АУДИТ: ПРАВДА ЧИ ПАСТКА?" else "РОБОЧА СИТУАЦІЯ",
+            text = if (isQuickAudit) {
+                tr("ШВИДКИЙ АУДИТ: ПРАВДА ЧИ ПАСТКА?", "QUICK AUDIT: TRUTH OR TRAP?")
+            } else {
+                tr("РОБОЧА СИТУАЦІЯ", "REAL-WORLD SCENARIO")
+            },
             style = MaterialTheme.typography.labelSmall,
             color = if (isQuickAudit) Amber400 else Sky300,
             fontWeight = FontWeight.Bold
@@ -680,7 +717,7 @@ fun ScenarioChoiceExerciseView(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = if (isCorrect) "Правильно!" else "Є підводний камінь",
+                                text = if (isCorrect) tr("Правильно!", "Correct!") else tr("Є підводний камінь", "Watch out for the trap"),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = if (isCorrect) Emerald400 else Rose300
                             )
@@ -800,12 +837,15 @@ fun FreeRecallBlindTestView(
                 )
                 Column {
                     Text(
-                        text = "Режим 3-ї ночі (Сліпий тест)",
+                        text = tr("Режим 3-ї ночі (Сліпий тест)", "3 AM Recall Mode (Blind Test)"),
                         style = MaterialTheme.typography.titleSmall,
                         color = Sky300
                     )
                     Text(
-                        text = "Ти вже знаєш цю тему (3+ повторень) — згадай відповідь без підказок.",
+                        text = tr(
+                            "Ти вже знаєш цю тему (3+ повторень) — згадай відповідь без підказок.",
+                            "You already know this topic (3+ reps) — recall the answer without hints."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -824,7 +864,7 @@ fun FreeRecallBlindTestView(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "ЗАПИТАННЯ НА ПРИГАДУВАННЯ",
+                    text = tr("ЗАПИТАННЯ НА ПРИГАДУВАННЯ", "FREE RECALL QUESTION"),
                     style = MaterialTheme.typography.labelSmall,
                     color = Sky300,
                     fontWeight = FontWeight.Bold
@@ -858,7 +898,7 @@ fun FreeRecallBlindTestView(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Показати еталон",
+                    text = tr("Показати еталон", "Reveal Reference Answer"),
                     style = MaterialTheme.typography.titleMedium
                 )
             }
@@ -876,7 +916,7 @@ fun FreeRecallBlindTestView(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "ЕТАЛОННА ВІДПОВІДЬ",
+                        text = tr("ЕТАЛОННА ВІДПОВІДЬ", "REFERENCE ANSWER"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Emerald400,
                         fontWeight = FontWeight.Bold
@@ -890,7 +930,7 @@ fun FreeRecallBlindTestView(
                     if (freeRecall.keyPoints.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Відміть, що вдалося згадати:",
+                            text = tr("Відміть, що вдалося згадати:", "Check off what you recalled:"),
                             style = MaterialTheme.typography.labelLarge,
                             color = TextSecondary
                         )

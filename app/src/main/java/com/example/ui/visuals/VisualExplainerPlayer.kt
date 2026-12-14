@@ -78,6 +78,9 @@ import com.example.audio.AppSoundEffect
 import com.example.audio.LocalAudioEngine
 import com.example.data.model.VisualSpec
 import com.example.data.model.VisualStep
+import com.example.i18n.tr
+import com.example.settings.AppLanguage
+import com.example.settings.LocalAppLanguage
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.Emerald400
 import com.example.ui.theme.EmeraldContainer
@@ -142,7 +145,28 @@ private class SceneNarrator(context: Context) {
     private var ready = false
     private var pendingText: String? = null
     private var pendingRate: Float = 1.0f
+    private var currentLanguage: AppLanguage = AppLanguage.UK
     private var activeCompletion: CompletableDeferred<Unit>? = null
+
+    fun setLanguage(language: AppLanguage) {
+        currentLanguage = language
+        if (ready) {
+            applyLocale(tts)
+        }
+    }
+
+    private fun applyLocale(engine: TextToSpeech?) {
+        if (engine == null) return
+        val locale = if (currentLanguage == AppLanguage.EN) {
+            Locale.US
+        } else {
+            Locale.Builder().setLanguage("uk").setRegion("UA").build()
+        }
+        val langRes = engine.setLanguage(locale)
+        if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+            engine.language = Locale.getDefault()
+        }
+    }
 
     fun ensureInitialized() {
         if (tts != null) return
@@ -150,11 +174,7 @@ private class SceneNarrator(context: Context) {
             tts = TextToSpeech(appContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
                     val engine = tts ?: return@TextToSpeech
-                    val ukLocale = Locale.Builder().setLanguage("uk").setRegion("UA").build()
-                    val langRes = engine.setLanguage(ukLocale)
-                    if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        engine.language = Locale.getDefault()
-                    }
+                    applyLocale(engine)
                     engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) = Unit
                         override fun onDone(utteranceId: String?) {
@@ -281,9 +301,14 @@ fun VisualExplainerPlayer(
 
     val sceneProgress = remember(spec.title, spec.archetype) { Animatable(0f) }
     val narrator = remember(spec.title, spec.archetype) { SceneNarrator(context) }
+    val appLanguage = LocalAppLanguage.current
     val audioEngine = LocalAudioEngine.current
     val audioSettings = audioEngine?.settings?.collectAsStateWithLifecycle()?.value
     val musicEnabled = audioSettings?.visualMusicEnabled ?: false
+
+    LaunchedEffect(narrator, appLanguage) {
+        narrator.setLanguage(appLanguage)
+    }
 
     DisposableEffect(narrator, audioEngine) {
         onDispose {
@@ -558,9 +583,9 @@ private fun VisualPlayerSurface(
     val stepPalette = resolveCinemaPalette(step.metricTone)
     val isAtEndPaused = !isPlaying && safeIndex == steps.lastIndex && sceneProgress >= 0.98f && totalSteps > 1
     val engineTag = when (renderMode) {
-        VisualRenderMode.INTERACTIVE_CANVAS -> "ІНТЕРАКТИВНЕ ПОЛОТНО"
-        VisualRenderMode.NATIVE_ACTOR_2D -> "2D-СЦЕНА АКТОРІВ"
-        VisualRenderMode.DATA_BREAKDOWN -> "РОЗБІР ДАНИХ"
+        VisualRenderMode.INTERACTIVE_CANVAS -> tr("ІНТЕРАКТИВНЕ ПОЛОТНО", "INTERACTIVE CANVAS")
+        VisualRenderMode.NATIVE_ACTOR_2D -> tr("2D-СЦЕНА АКТОРІВ", "2D ACTOR STAGE")
+        VisualRenderMode.DATA_BREAKDOWN -> tr("РОЗБІР ДАНИХ", "DATA BREAKDOWN")
     }
 
     Surface(
@@ -642,7 +667,7 @@ private fun VisualPlayerSurface(
                                 .background(if (isPlaying) Emerald400 else Amber400)
                         )
                         Text(
-                            text = "$engineTag · Сцена ${safeIndex + 1}/$totalSteps",
+                            text = tr("$engineTag · Сцена ${safeIndex + 1}/$totalSteps", "$engineTag · Scene ${safeIndex + 1}/$totalSteps"),
                             style = MaterialTheme.typography.labelSmall,
                             color = Sky300,
                             fontWeight = FontWeight.Bold,
@@ -687,7 +712,7 @@ private fun VisualPlayerSurface(
                     ) {
                         Icon(
                             imageVector = if (isFullscreen) Icons.Filled.CloseFullscreen else Icons.Filled.Fullscreen,
-                            contentDescription = if (isFullscreen) "Згорнути кіно-режим" else "Відкрити на весь екран",
+                            contentDescription = if (isFullscreen) tr("Згорнути кіно-режим", "Exit fullscreen") else tr("Відкрити на весь екран", "Open fullscreen"),
                             tint = TextPrimary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -702,7 +727,7 @@ private fun VisualPlayerSurface(
             ) {
                 if (canvasAvailable) {
                     EngineModeChip(
-                        label = "Полотно",
+                        label = tr("Полотно", "Canvas"),
                         icon = Icons.Filled.AutoAwesome,
                         selected = renderMode == VisualRenderMode.INTERACTIVE_CANVAS,
                         onClick = { onSelectRenderMode(VisualRenderMode.INTERACTIVE_CANVAS) },
@@ -712,7 +737,7 @@ private fun VisualPlayerSurface(
                     )
                 }
                 EngineModeChip(
-                    label = "2D-Сцена",
+                    label = tr("2D-Сцена", "2D Stage"),
                     icon = Icons.Filled.Hub,
                     selected = renderMode == VisualRenderMode.NATIVE_ACTOR_2D,
                     onClick = { onSelectRenderMode(VisualRenderMode.NATIVE_ACTOR_2D) },
@@ -722,7 +747,7 @@ private fun VisualPlayerSurface(
                 )
                 if (showDataBreakdownTab) {
                     EngineModeChip(
-                        label = "Цифри",
+                        label = tr("Цифри", "Numbers"),
                         icon = Icons.Filled.ViewAgenda,
                         selected = renderMode == VisualRenderMode.DATA_BREAKDOWN,
                         onClick = { onSelectRenderMode(VisualRenderMode.DATA_BREAKDOWN) },
@@ -746,7 +771,7 @@ private fun VisualPlayerSurface(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Відкрито у повноекранному кіно-режимі",
+                                text = tr("Відкрито у повноекранному кіно-режимі", "Open in fullscreen theater mode"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextMuted
                             )
@@ -794,7 +819,13 @@ private fun VisualPlayerSurface(
                                 horizontalArrangement = Arrangement.End
                             ) {
                                 Text(
-                                    text = if (isPlaying) "Тап по сцені — пауза" else if (isAtEndPaused) "Фінал · тап для повтору" else "На паузі · тап щоб продовжити",
+                                    text = if (isPlaying) {
+                                        tr("Тап по сцені — пауза", "Tap stage to pause")
+                                    } else if (isAtEndPaused) {
+                                        tr("Фінал · тап для повтору", "Finished · tap to replay")
+                                    } else {
+                                        tr("На паузі · тап щоб продовжити", "Paused · tap to resume")
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextMuted
                                 )
@@ -832,7 +863,7 @@ private fun VisualPlayerSurface(
                                     border = BorderStroke(1.dp, Slate700)
                                 ) {
                                     Text(
-                                        text = step.label.ifBlank { "Сцена ${step.stepNo}" },
+                                        text = step.label.ifBlank { tr("Сцена ${step.stepNo}", "Scene ${step.stepNo}") },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = TextPrimary,
                                         fontWeight = FontWeight.SemiBold,
@@ -957,16 +988,16 @@ private fun VisualPlayerSurface(
                                 isAtEndPaused -> Icons.Filled.Replay
                                 else -> Icons.Filled.PlayArrow
                             },
-                            contentDescription = if (isPlaying) "Пауза" else "Відтворити міні-відео",
+                            contentDescription = if (isPlaying) tr("Пауза", "Pause") else tr("Відтворити міні-відео", "Play visual"),
                             tint = if (isPlaying) Sky300 else Emerald400,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = when {
-                                isPlaying -> "Пауза"
-                                isAtEndPaused -> "Знову"
-                                else -> "Грати"
+                                isPlaying -> tr("Пауза", "Pause")
+                                isAtEndPaused -> tr("Знову", "Replay")
+                                else -> tr("Грати", "Play")
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = if (isPlaying) Sky300 else Emerald400,
@@ -996,13 +1027,13 @@ private fun VisualPlayerSurface(
                     ) {
                         Icon(
                             imageVector = if (voiceEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                            contentDescription = if (voiceEnabled) "Вимкнути озвучку" else "Увімкнути українську озвучку",
+                            contentDescription = if (voiceEnabled) tr("Вимкнути озвучку", "Mute voiceover") else tr("Увімкнути озвучку", "Enable voiceover"),
                             tint = if (voiceEnabled) Emerald400 else TextSecondary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = if (voiceEnabled) "Озвучка" else "Без звуку",
+                            text = if (voiceEnabled) tr("Озвучка", "Voice") else tr("Без звуку", "Muted"),
                             style = MaterialTheme.typography.labelMedium,
                             color = if (voiceEnabled) Emerald400 else TextSecondary,
                             fontWeight = FontWeight.SemiBold,
@@ -1027,7 +1058,7 @@ private fun VisualPlayerSurface(
                     ) {
                         Icon(
                             imageVector = if (musicEnabled) Icons.Filled.MusicNote else Icons.Filled.MusicOff,
-                            contentDescription = if (musicEnabled) "Вимкнути фонову музику" else "Увімкнути фонову музику",
+                            contentDescription = if (musicEnabled) tr("Вимкнути фонову музику", "Mute music") else tr("Увімкнути фонову музику", "Enable music"),
                             tint = if (musicEnabled) Sky300 else TextMuted,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1082,7 +1113,7 @@ private fun VisualPlayerSurface(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = "Попередня сцена",
+                                contentDescription = tr("Попередня сцена", "Previous scene"),
                                 tint = if (safeIndex > 0) TextPrimary else TextMuted.copy(alpha = 0.35f),
                                 modifier = Modifier.size(20.dp)
                             )
@@ -1145,7 +1176,7 @@ private fun VisualPlayerSurface(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = "Наступна сцена",
+                                contentDescription = tr("Наступна сцена", "Next scene"),
                                 tint = if (safeIndex < steps.lastIndex) TextPrimary else TextMuted.copy(alpha = 0.35f),
                                 modifier = Modifier.size(20.dp)
                             )

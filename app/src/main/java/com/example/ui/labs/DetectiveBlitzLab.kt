@@ -428,6 +428,67 @@ val BLITZ_CARD_POOL: List<BlitzCard> = listOf(
         claim = "При маржі 40% знижка 20% вимагає +100% обсягу (×2)",
         isTrap = false,
         explanation = "20% / (40% − 20%) = +100% до обсягу продажів."
+    ),
+    // Wave 2 Rapid-Fire Audit Cards (15..24)
+    BlitzCard(
+        id = 15,
+        claim = "Table.UnpivotOtherColumns фіксує ключі і сам підхоплює нові місяці",
+        isTrap = false,
+        explanation = "При появі «Січ 2027» оновлення не впаде — колонка автоматично піде у рядки."
+    ),
+    BlitzCard(
+        id = 16,
+        claim = "Auto Date/Time у Power BI економить RAM на 5 колонках дат",
+        isTrap = true,
+        explanation = "Auto Date/Time створює 5 прихованих таблиць календарів і роздуває RAM — потрібен єдиний Dim_Date!"
+    ),
+    BlitzCard(
+        id = 17,
+        claim = "CALCULATE([Продажі], Dim_Product[Tier] = \"VIP\") зберігає фільтр слайсера",
+        isTrap = true,
+        explanation = "Без KEEPFILTERS простий предикат у CALCULATE стирає і перезаписує поточний фільтр!"
+    ),
+    BlitzCard(
+        id = 18,
+        claim = "SUM(amt) OVER (ORDER BY doc_date) без ROWS стрибає на однакових датах",
+        isTrap = false,
+        explanation = "Дефолтний RANGE склеює однакові дати — завжди пиши ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW!"
+    ),
+    BlitzCard(
+        id = 19,
+        claim = "WHERE ROW_NUMBER() OVER (PARTITION BY id ORDER BY dt DESC) = 1",
+        isTrap = true,
+        explanation = "Віконні функції виконуються ПІСЛЯ WHERE — фільтрація rn = 1 працює лише через CTE!"
+    ),
+    BlitzCard(
+        id = 20,
+        claim = "Рахувати LTV = Середній чек × Покупки без множення на маржу %",
+        isTrap = true,
+        explanation = "LTV від валової виручки завищує окупність реклами в 3–5 разів — рахуй від маржинального доходу!"
+    ),
+    BlitzCard(
+        id = 21,
+        claim = "Нерозподілені постійні ЗВВ (91 рах.) при простої йдуть на 901 (НП(С)БО 16)",
+        isTrap = false,
+        explanation = "Простій цеху не можна ховати у залишках складу (26) — він списується прямо в собівартість реалізації (901)."
+    ),
+    BlitzCard(
+        id = 22,
+        claim = "Згортати дебіторку (361) і аванси (681) різних клієнтів у сальдо Балансу",
+        isTrap = true,
+        explanation = "Згортання активних і пасивних залишків різних контрагентів заборонене і спотворює ліквідність!"
+    ),
+    BlitzCard(
+        id = 23,
+        claim = "Відсоток маржі у Power BI краще зберігати як Calculated Column, а не Measure",
+        isTrap = true,
+        explanation = "Calculated Column роздуває RAM і дає хибну суму відсотків — відсотки та коефіцієнти завжди мають бути Measure!"
+    ),
+    BlitzCard(
+        id = 24,
+        claim = "MissingField.UseNull у Table.SelectColumns рятує Power Query від Schema Drift",
+        isTrap = false,
+        explanation = "Якщо у новому Excel-файлі зникла необов'язкова колонка, запит підставить null замість збою."
     )
 )
 

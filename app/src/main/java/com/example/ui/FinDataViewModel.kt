@@ -8,6 +8,7 @@ import com.example.data.local.FinDataDatabase
 import com.example.data.local.TrackExerciseProgressEntity
 import com.example.data.model.AppTab
 import com.example.data.model.EnergyMode
+import com.example.data.model.ExerciseTypes
 import com.example.data.model.FsrsRating
 import com.example.data.model.ImportResult
 import com.example.data.model.Lesson
@@ -56,7 +57,8 @@ data class FinDataUiState(
     val blitzHighScore: Int = 0,
     val activeLabId: String? = null,
     val trackProgressMap: Map<String, TrackExerciseProgressEntity> = emptyMap(),
-    val pendingMentorPrompt: String? = null
+    val pendingMentorPrompt: String? = null,
+    val isWave2AutoUnlocked: Boolean = false
 )
 
 private data class LocalInteractionState(
@@ -89,7 +91,8 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
     private val repository = FinDataRepository(
         database = FinDataDatabase.getInstance(application),
         assetManager = application.assets,
-        labsPrefs = application.getSharedPreferences(FinDataRepository.LABS_PREFS_NAME, Context.MODE_PRIVATE)
+        labsPrefs = application.getSharedPreferences(FinDataRepository.LABS_PREFS_NAME, Context.MODE_PRIVATE),
+        packsPrefs = application.getSharedPreferences(FinDataRepository.PACKS_PREFS_NAME, Context.MODE_PRIVATE)
     )
     private val interactionState = MutableStateFlow(LocalInteractionState())
     private val initialized = MutableStateFlow(false)
@@ -160,11 +163,36 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
         val showBacklogRecoveryOption = totalDueReviewsCount > BACKLOG_THRESHOLD || streakState.backlogModeEnabled
         val allowNewCards = !streakState.backlogModeEnabled && !isNewCardCapReached
 
+        val wave1NonBossLessons = lessons.filter {
+            it.wave == 1 && it.orderIndex <= 18 && it.exerciseType != ExerciseTypes.BOSS_AUDIT
+        }
+        val isWave2AutoUnlocked = (progressMap[BOSS_W1_ID]?.reps ?: 0) >= 1 ||
+            (wave1NonBossLessons.isNotEmpty() && wave1NonBossLessons.all { lesson ->
+                val status = progressMap[lesson.id]?.status
+                status == LessonStatus.REVIEW || status == LessonStatus.MASTERED
+            })
+
         val eligibleIds = eligibleForMode.mapTo(HashSet()) { it.id }
         val nextUncompleted = if (allowNewCards) {
             val uncompletedForMode = eligibleForMode.filter { lesson ->
                 val p = progressMap[lesson.id]
-                p == null || p.status == LessonStatus.NEW
+                val isNew = p == null || p.status == LessonStatus.NEW
+                if (!isNew) return@filter false
+
+                // Staged Wave 2 Auto-Queue Gate: orderIndex 19..30 stays in Library until Wave 1 Boss is cleared
+                if (lesson.orderIndex in 19..30 && !isWave2AutoUnlocked) {
+                    return@filter false
+                }
+
+                // Boss Readiness Buffer: Boss audits require reps >= 2 on ALL prerequisites before auto-queueing
+                if (lesson.exerciseType == ExerciseTypes.BOSS_AUDIT) {
+                    val readyForBoss = lesson.prerequisites
+                        .filter { it in eligibleIds }
+                        .all { preId -> (progressMap[preId]?.reps ?: 0) >= 2 }
+                    if (!readyForBoss) return@filter false
+                }
+
+                true
             }
             val strictCandidates = uncompletedForMode.filter { lesson ->
                 lesson.prerequisites
@@ -194,7 +222,8 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
         }
 
         val preferredTagOrder = listOf(
-            "SQL", "JOIN", "DAX", "Power Query", "P&L", "Cash Flow", "Маржа", "Power BI", "Модель даних"
+            "SQL", "JOIN", "DAX", "Power Query", "P&L", "Cash Flow", "Маржа", "Power BI",
+            "Модель даних", "Беззбитковість", "Баланс", "Юніт-економіка"
         )
         val allTags = lessons.flatMap { it.tags }.distinct()
         val orderedTags = preferredTagOrder.filter { it in allTags } +
@@ -251,7 +280,8 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
             blitzHighScore = blitzHighScore,
             activeLabId = local.activeLabId,
             trackProgressMap = trackProgressMap,
-            pendingMentorPrompt = local.pendingMentorPrompt
+            pendingMentorPrompt = local.pendingMentorPrompt,
+            isWave2AutoUnlocked = isWave2AutoUnlocked
         )
     }.stateIn(
         scope = viewModelScope,
@@ -562,5 +592,6 @@ class FinDataViewModel(application: Application) : AndroidViewModel(application)
 
     companion object {
         const val BACKLOG_THRESHOLD = 25
+        const val BOSS_W1_ID = "boss_w1_quarterly_audit"
     }
 }

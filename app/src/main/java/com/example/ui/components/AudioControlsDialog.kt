@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.audio.AudioSettings
+import com.example.i18n.tr
 import com.example.ui.theme.Emerald400
 import com.example.ui.theme.Sky300
 import com.example.ui.theme.Sky400
@@ -64,7 +65,7 @@ fun AudioControlsDialog(
                     modifier = Modifier.size(22.dp)
                 )
                 Text(
-                    text = "Звук і музика",
+                    text = tr("Звук і музика", "Sound & Music"),
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold
@@ -78,30 +79,42 @@ fun AudioControlsDialog(
             ) {
                 AudioToggleRow(
                     icon = Icons.Filled.TouchApp,
-                    title = "Звуки інтерфейсу",
-                    subtitle = "Тактильні кліки, XP, серія та перемоги",
+                    title = tr("Звуки інтерфейсу", "UI Sound Effects"),
+                    subtitle = tr(
+                        "Тактильні кліки, XP, серія та перемоги",
+                        "Tactile clicks, XP gains, streaks & victories"
+                    ),
                     checked = settings.uiSfxEnabled,
                     onCheckedChange = onToggleUiSfx,
                     testTag = "audio_toggle_ui_sfx"
                 )
                 AudioToggleRow(
                     icon = Icons.Filled.NotificationsActive,
-                    title = "Сигнали уваги в уроках",
-                    subtitle = "Переходи сцен, червоні баги та рішення",
+                    title = tr("Сигнали уваги в уроках", "Lesson Attention Cues"),
+                    subtitle = tr(
+                        "Переходи сцен, червоні баги та рішення",
+                        "Scene transitions, red flags & solutions"
+                    ),
                     checked = settings.lessonCuesEnabled,
                     onCheckedChange = onToggleLessonCues,
                     testTag = "audio_toggle_lesson_cues"
                 )
                 AudioToggleRow(
                     icon = Icons.Filled.MusicNote,
-                    title = "Музика у візуалізаціях",
-                    subtitle = "Спокійний coding lo-fi синтезатор (авто-притишення під озвучку)",
+                    title = tr("Музика у візуалізаціях", "Visualizations Music"),
+                    subtitle = tr(
+                        "Спокійний coding lo-fi синтезатор (авто-притишення під озвучку)",
+                        "Calm coding lo-fi synth (auto-ducks during voiceover)"
+                    ),
                     checked = settings.visualMusicEnabled,
                     onCheckedChange = onToggleVisualMusic,
                     testTag = "audio_toggle_visual_music"
                 )
                 Text(
-                    text = "Працює на 100% офлайн і автоматично зупиняється при згортанні додатку або дзвінку.",
+                    text = tr(
+                        "Працює на 100% офлайн і автоматично зупиняється при згортанні додатку або дзвінку.",
+                        "Works 100% offline and pauses automatically when minimized or during calls."
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = TextMuted
                 )
@@ -113,7 +126,7 @@ fun AudioControlsDialog(
                 modifier = Modifier.testTag("audio_dialog_close_btn")
             ) {
                 Text(
-                    text = "Готово",
+                    text = tr("Готово", "Done"),
                     color = Sky300,
                     fontWeight = FontWeight.Bold
                 )

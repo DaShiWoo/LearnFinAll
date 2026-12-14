@@ -2,6 +2,8 @@ package com.example.data.repository
 
 import android.content.SharedPreferences
 import android.content.res.AssetManager
+import android.util.Log
+import androidx.room.withTransaction
 import com.example.data.fsrs.FsrsScheduler
 import com.example.data.local.CheckedRedFlagEntity
 import com.example.data.local.FinDataDatabase
@@ -12,6 +14,7 @@ import com.example.data.local.TrackExerciseProgressEntity
 import com.example.data.mentor.Eli5Dto
 import com.example.data.mentor.OneTapFsrsCardDto
 import com.example.data.model.AiAgentAudit
+import com.example.data.model.ContentPackMeta
 import com.example.data.model.Eli5Block
 import com.example.data.model.ExerciseTypes
 import com.example.data.model.FinDataBackup
@@ -22,6 +25,7 @@ import com.example.data.model.ImportResult
 import com.example.data.model.Lesson
 import com.example.data.model.LessonProgress
 import com.example.data.model.LessonStatus
+import com.example.data.model.PacksManifest
 import com.example.data.model.StreakState
 import com.example.data.rag.LocalKnowledgeRag
 import com.example.data.seed.SeedLessons
@@ -35,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 import java.util.Calendar
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
@@ -43,6 +48,7 @@ class FinDataRepository(
     private val database: FinDataDatabase,
     private val assetManager: AssetManager? = null,
     private val labsPrefs: SharedPreferences? = null,
+    private val packsPrefs: SharedPreferences? = null,
     private val fsrsScheduler: FsrsScheduler = FsrsScheduler()
 ) {
     private val lessonDao = database.lessonDao()
@@ -61,6 +67,7 @@ class FinDataRepository(
     private val lessonAdapter = moshi.adapter(Lesson::class.java).lenient()
     private val lessonListType = Types.newParameterizedType(List::class.java, Lesson::class.java)
     private val lessonListAdapter = moshi.adapter<List<Lesson>>(lessonListType).lenient()
+    private val packsManifestAdapter = moshi.adapter(PacksManifest::class.java).lenient()
     private val backupAdapter = moshi.adapter(FinDataBackup::class.java).indent("  ").lenient()
 
     val lessonsFlow: Flow<List<Lesson>> = lessonDao.observeAllLessons().map { entities ->
@@ -115,66 +122,156 @@ class FinDataRepository(
     ): Map<FsrsRating, Int> = fsrsScheduler.previewIntervals(current, wave, nowMillis)
 
     suspend fun initializeIfNeeded() = withContext(Dispatchers.IO) {
-        val seedEntities = SeedLessons.wave1Lessons.map { it.toEntity() }
-        lessonDao.upsertLessons(seedEntities)
-        seedBundledAssetLessons()
+        val dbInitiallyEmpty = lessonDao.countLessons() == 0
+        seedCoreKotlinLessons(forceSync = dbInitiallyEmpty)
+        seedBundledManifestPacks(forceSync = dbInitiallyEmpty)
         reconcileStreakForToday()
-        val allLessons = lessonDao.getAllLessonsOnce().mapNotNull { entity ->
-            runCatching { lessonAdapter.fromJson(entity.payloadJson) }.getOrNull()
+
+        // Ensure RAG index is populated on cold start even if all packs were cached.
+        if (localRag.countPlainChunks() == 0) {
+            val allLessons = lessonDao.getAllLessonsOnce().mapNotNull { entity ->
+                runCatching { lessonAdapter.fromJson(entity.payloadJson) }.getOrNull()
+            }
+            if (allLessons.isNotEmpty()) {
+                localRag.upsertLessonChunks(allLessons)
+            }
         }
-        localRag.rebuildIndex(allLessons)
     }
 
-    private suspend fun seedBundledAssetLessons() {
-        val assets = assetManager ?: return
-        val rawJson = runCatching {
-            assets.open(BUNDLED_UA_LESSONS_ASSET).bufferedReader(Charsets.UTF_8).use { it.readText() }
-        }.getOrNull() ?: return
+    private suspend fun seedCoreKotlinLessons(forceSync: Boolean) {
+        val seedLessons = SeedLessons.wave1Lessons.map { it.copy(isCustom = false) }
+        val seedEntities = seedLessons.map { it.toEntity() }
+        val seedFingerprint = sha256Hex(seedEntities.joinToString("\n") { it.payloadJson }.toByteArray(Charsets.UTF_8))
+        val prefKey = "${KEY_PACK_SHA_PREFIX}seed_kotlin_core"
+        val cachedSha = packsPrefs?.getString(prefKey, null)
 
-        val parsedLessons = runCatching {
-            lessonListAdapter.fromJson(rawJson)
-        }.getOrNull().orEmpty()
+        if (!forceSync && cachedSha == seedFingerprint) {
+            return
+        }
 
-        if (parsedLessons.isEmpty()) return
-
-        val existingById = lessonDao.getAllLessonsOnce().associateBy { it.id }
-        val newAssetEntities = mutableListOf<LessonEntity>()
-        val updatedVisualSpecEntities = mutableListOf<LessonEntity>()
-
-        parsedLessons
-            .filter { lesson ->
-                lesson.id.isNotBlank() &&
-                    lesson.title.isNotBlank() &&
-                    lesson.module.isNotBlank() &&
-                    lesson.tldr.isNotBlank()
-            }
-            .forEachIndexed { idx, lesson ->
-                val normalized = lesson.copy(
-                    wave = lesson.wave.coerceIn(1, 3),
-                    cognitiveLoad = lesson.cognitiveLoad.coerceIn(1, 3),
-                    orderIndex = if (lesson.orderIndex == 0) 100 + idx else lesson.orderIndex,
-                    xpReward = lesson.xpReward.coerceAtLeast(5),
-                    exerciseType = lesson.exerciseType.ifBlank { ExerciseTypes.SCENARIO_CHOICE },
-                    isCustom = false
+        database.withTransaction {
+            seedEntities.forEach { entity ->
+                lessonDao.safeUpsertSystemLesson(
+                    id = entity.id,
+                    title = entity.title,
+                    module = entity.module,
+                    wave = entity.wave,
+                    orderIndex = entity.orderIndex,
+                    fatigueFriendly = entity.fatigueFriendly,
+                    cognitiveLoad = entity.cognitiveLoad,
+                    payloadJson = entity.payloadJson
                 )
-                val existing = existingById[lesson.id]
-                if (existing == null) {
-                    newAssetEntities += normalized.toEntity()
-                } else if (!existing.isCustom && normalized.visualSpec != null) {
-                    // Refresh non-custom bundled lessons whenever visual_spec was added or upgraded (preserving progress & streak)
-                    val existingLesson = runCatching { lessonAdapter.fromJson(existing.payloadJson) }.getOrNull()
-                    if (existingLesson?.visualSpec != normalized.visualSpec) {
-                        updatedVisualSpecEntities += normalized.toEntity()
-                    }
-                }
+            }
+            localRag.upsertLessonChunksInCurrentTransaction(seedLessons)
+        }
+        packsPrefs?.edit()?.putString(prefKey, seedFingerprint)?.commit()
+    }
+
+    private suspend fun seedBundledManifestPacks(forceSync: Boolean) {
+        val assets = assetManager ?: return
+        val packs: List<ContentPackMeta> = loadManifestPacks(assets)
+
+        for (pack in packs) {
+            val rawBytes = runCatching {
+                assets.open(pack.assetPath).use { it.readBytes() }
+            }.onFailure { err ->
+                runCatching { Log.w(TAG, "Skipping missing pack asset ${pack.assetPath}: ${err.message}") }
+            }.getOrNull() ?: continue
+
+            val runtimeSha = sha256Hex(rawBytes)
+            val prefKey = "$KEY_PACK_SHA_PREFIX${pack.packId}"
+            val storedSha = packsPrefs?.getString(prefKey, null)
+
+            if (!forceSync && storedSha == runtimeSha) {
+                continue
             }
 
-        if (newAssetEntities.isNotEmpty()) {
-            lessonDao.insertSeedLessons(newAssetEntities)
+            val rawJson = rawBytes.toString(Charsets.UTF_8)
+            val parsedLessons = runCatching {
+                lessonListAdapter.fromJson(rawJson)
+            }.onFailure { err ->
+                runCatching { Log.w(TAG, "Skipping malformed pack ${pack.packId}: ${err.message}") }
+            }.getOrNull().orEmpty()
+
+            if (parsedLessons.isEmpty()) continue
+
+            val normalizedValid = parsedLessons
+                .filter { lesson ->
+                    lesson.id.isNotBlank() &&
+                        lesson.title.isNotBlank() &&
+                        lesson.module.isNotBlank() &&
+                        lesson.tldr.isNotBlank()
+                }
+                .mapIndexed { idx, lesson ->
+                    lesson.copy(
+                        wave = lesson.wave.coerceIn(1, 3),
+                        cognitiveLoad = lesson.cognitiveLoad.coerceIn(1, 3),
+                        orderIndex = if (lesson.orderIndex == 0) 100 + idx else lesson.orderIndex,
+                        xpReward = lesson.xpReward.coerceAtLeast(5),
+                        exerciseType = lesson.exerciseType.ifBlank { ExerciseTypes.SCENARIO_CHOICE },
+                        isCustom = false
+                    )
+                }
+
+            if (normalizedValid.isEmpty()) continue
+
+            val entities = normalizedValid.map { it.toEntity() }
+            runCatching {
+                database.withTransaction {
+                    entities.forEach { entity ->
+                        lessonDao.safeUpsertSystemLesson(
+                            id = entity.id,
+                            title = entity.title,
+                            module = entity.module,
+                            wave = entity.wave,
+                            orderIndex = entity.orderIndex,
+                            fatigueFriendly = entity.fatigueFriendly,
+                            cognitiveLoad = entity.cognitiveLoad,
+                            payloadJson = entity.payloadJson
+                        )
+                    }
+                    localRag.upsertLessonChunksInCurrentTransaction(normalizedValid)
+                }
+            }.onSuccess {
+                // Persist runtime SHA ONLY after the Room transaction commits cleanly.
+                packsPrefs?.edit()?.putString(prefKey, runtimeSha)?.commit()
+            }.onFailure { err ->
+                runCatching { Log.e(TAG, "Transaction failed for pack ${pack.packId}: ${err.message}") }
+            }
         }
-        if (updatedVisualSpecEntities.isNotEmpty()) {
-            lessonDao.upsertLessons(updatedVisualSpecEntities)
+    }
+
+    private fun loadManifestPacks(assets: AssetManager): List<ContentPackMeta> {
+        val manifestJson = runCatching {
+            assets.open(PACKS_MANIFEST_ASSET).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrNull()
+
+        val manifestPacks = manifestJson?.let { raw ->
+            runCatching { packsManifestAdapter.fromJson(raw)?.packs }.getOrNull()
+        }.orEmpty()
+
+        return if (manifestPacks.isNotEmpty()) {
+            manifestPacks
+        } else {
+            listOf(
+                ContentPackMeta(
+                    packId = "pack_wave1_ua",
+                    assetPath = BUNDLED_UA_LESSONS_ASSET,
+                    packVersion = 2,
+                    schemaVersion = 21,
+                    unlockPolicy = "always"
+                )
+            )
         }
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        val hex = StringBuilder(digest.size * 2)
+        for (b in digest) {
+            hex.append(String.format("%02x", b))
+        }
+        return hex.toString()
     }
 
     suspend fun reconcileStreakForToday(nowMillis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
@@ -727,7 +824,7 @@ class FinDataRepository(
             )
         }
         lessonDao.upsertLessons(normalized.map { it.toEntity() })
-        normalized.forEach { localRag.indexLesson(it) }
+        localRag.upsertLessonChunks(normalized)
         return ImportResult(lessonsAdded = normalized.size)
     }
 
@@ -881,7 +978,11 @@ class FinDataRepository(
     }
 
     companion object {
+        private const val TAG = "FinDataRepository"
+        const val PACKS_MANIFEST_ASSET = "packs_manifest.json"
         const val BUNDLED_UA_LESSONS_ASSET = "ua_lessons_v2.json"
+        const val PACKS_PREFS_NAME = "findata_packs_prefs"
+        private const val KEY_PACK_SHA_PREFIX = "pack_sha_"
         const val LABS_PREFS_NAME = "findata_labs_prefs"
         private const val KEY_COMPLETED_LAB_MISSIONS = "completed_lab_missions"
         const val KEY_BLITZ_HIGH_SCORE = "blitz_high_score"

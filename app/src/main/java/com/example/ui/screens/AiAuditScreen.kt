@@ -38,6 +38,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.model.Lesson
+import com.example.i18n.LessonLocalizer
+import com.example.i18n.tr
+import com.example.settings.LocalAppLanguage
 import com.example.ui.components.AiRedFlagCard
 import com.example.ui.theme.Sky300
 import com.example.ui.theme.Sky400
@@ -64,6 +67,7 @@ fun AiAuditContent(
     showHeaderBanner: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val lang = LocalAppLanguage.current
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
@@ -88,7 +92,7 @@ fun AiAuditContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.VerifiedUser,
-                                contentDescription = "Швидкий аудит ШІ",
+                                contentDescription = tr("Швидкий аудит ШІ", "Quick AI Audit"),
                                 tint = Sky400,
                                 modifier = Modifier
                                     .padding(10.dp)
@@ -97,12 +101,15 @@ fun AiAuditContent(
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "Швидкий аудит перед відправкою",
+                                text = tr("Швидкий аудит перед відправкою", "Pre-Flight AI Audit"),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Перевір SQL, DAX, Power Query чи P&L від ШІ за 30 секунд і скопіюй промпт для рев'ю.",
+                                text = tr(
+                                    "Перевір SQL, DAX, Power Query чи P&L від ШІ за 30 секунд і скопіюй промпт для рев'ю.",
+                                    "Audit AI-generated SQL, DAX, Power Query or P&L in 30 seconds and copy a review prompt."
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
@@ -121,7 +128,10 @@ fun AiAuditContent(
                     .testTag("audit_search_input"),
                 placeholder = {
                     Text(
-                        text = "Пошук: JOIN, DAX, Power Query, P&L, маржа...",
+                        text = tr(
+                            "Пошук: JOIN, DAX, Power Query, P&L, маржа...",
+                            "Search: JOIN, DAX, Power Query, P&L, margin..."
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextMuted
                     )
@@ -129,7 +139,7 @@ fun AiAuditContent(
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Filled.Search,
-                        contentDescription = "Пошук",
+                        contentDescription = tr("Пошук", "Search"),
                         tint = TextMuted
                     )
                 },
@@ -141,7 +151,7 @@ fun AiAuditContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = "Очистити пошук",
+                                contentDescription = tr("Очистити пошук", "Clear search"),
                                 tint = TextMuted
                             )
                         }
@@ -170,7 +180,7 @@ fun AiAuditContent(
                     FilterChip(
                         selected = selectedTag == null,
                         onClick = { onSelectTag(null) },
-                        label = { Text("Усі", style = MaterialTheme.typography.labelLarge) },
+                        label = { Text(tr("Усі", "All"), style = MaterialTheme.typography.labelLarge) },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Slate800,
                             labelColor = TextSecondary,
@@ -191,7 +201,7 @@ fun AiAuditContent(
                     FilterChip(
                         selected = isSelected,
                         onClick = { onSelectTag(tag) },
-                        label = { Text(tag, style = MaterialTheme.typography.labelLarge) },
+                        label = { Text(LessonLocalizer.localizedTag(tag, lang), style = MaterialTheme.typography.labelLarge) },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Slate800,
                             labelColor = TextSecondary,
@@ -212,7 +222,7 @@ fun AiAuditContent(
 
         item(key = "audit_count") {
             Text(
-                text = "Знайдено чеклістів: ${filteredLessons.size}",
+                text = tr("Знайдено чеклістів: ${filteredLessons.size}", "Checklists found: ${filteredLessons.size}"),
                 style = MaterialTheme.typography.labelMedium,
                 color = TextMuted
             )
@@ -234,12 +244,12 @@ fun AiAuditContent(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Нічого не знайдено за цим запитом",
+                            text = tr("Нічого не знайдено за цим запитом", "No checklists match this query"),
                             style = MaterialTheme.typography.titleMedium,
                             color = TextPrimary
                         )
                         Text(
-                            text = "Спробуй інший тег або скинь фільтр пошуку.",
+                            text = tr("Спробуй інший тег або скинь фільтр пошуку.", "Try another tag or clear the search filter."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextMuted
                         )
@@ -250,7 +260,7 @@ fun AiAuditContent(
                             },
                             modifier = Modifier.testTag("audit_reset_filters")
                         ) {
-                            Text("Скинути фільтри", color = Sky400)
+                            Text(tr("Скинути фільтри", "Reset Filters"), color = Sky400)
                         }
                     }
                 }
@@ -280,7 +290,7 @@ fun AiAuditContent(
                                 border = BorderStroke(1.dp, Slate700)
                             ) {
                                 Text(
-                                    text = lesson.module,
+                                    text = LessonLocalizer.localizedModule(lesson.module, lang),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Sky300,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -296,13 +306,13 @@ fun AiAuditContent(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "Картка",
+                                    text = tr("Картка", "Lesson"),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Sky400
                                 )
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = "Відкрити урок",
+                                    contentDescription = tr("Відкрити урок", "Open lesson"),
                                     tint = Sky400,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -310,7 +320,7 @@ fun AiAuditContent(
                         }
 
                         Text(
-                            text = lesson.title,
+                            text = LessonLocalizer.localizedTitle(lesson, lang),
                             style = MaterialTheme.typography.titleMedium,
                             color = TextPrimary
                         )

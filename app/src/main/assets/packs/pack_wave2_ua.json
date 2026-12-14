@@ -1,0 +1,1397 @@
+[
+  {
+    "id": "pq_019_unpivot_other_columns",
+    "title": "Unpivot Other Columns: як розгорнути широку таблицю місяців і не впасти у січні",
+    "module": "Power Query",
+    "wave": 2,
+    "order_index": 19,
+    "fatigue_friendly": true,
+    "cognitive_load": 1,
+    "xp_reward": 35,
+    "prerequisites": ["pq_002_merge_duplicates"],
+    "tags": ["Power Query", "Unpivot", "Excel", "Схема Зірка"],
+    "eli5": {
+      "analogy_title": "Список покупок у стовпчик замість шпалер на всю стіну",
+      "story": "Уяви, що фінвідділ веде бюджет у широкій таблиці, де кожен новий місяць — це нова колонка праворуч (Січ, Лют, Бер...). Power BI не любить «шпалери» — йому потрібні 3 вузькі колонки: Стаття, Місяць, Сума. Якщо ти виділиш Січ–Груд і натиснеш «Unpivot Columns», то в січні нового року колонка «Січ 2027» застрягне збоку і зламає звіт. А якщо виділити лише фіксовані колонки (Стаття, Відділ) і натиснути «Unpivot Other Columns» — будь-який новий місяць сам складеться у стовпчик!",
+      "one_rule": "Завжди виділяй НЕЗМІННІ колонки-ідентифікатори і тисни «Unpivot Other Columns» (`Table.UnpivotOtherColumns`), щоб нові місяці додавалися автоматично."
+    },
+    "tldr": "`Table.Unpivot` жорстко прошиває імена колонок місяців і ламається при дрейфі схеми. `Table.UnpivotOtherColumns` фіксує лише ключові колонки й динамічно розгортає будь-які нові періоди.",
+    "plain_explanation": "Бюджети й плани в українських компаніях майже завжди ведуть у крос-таблицях (місяці по горизонталі). Для моделі Power BI це антипатерн: неможливо підключити `Dim_Date` і рахувати YTD чи YoY. Операція `Table.UnpivotOtherColumns` перетворює всі колонки, окрім вибраних ключів, у пари `Attribute / Value` і автоматично прибирає порожні `null`-клітинки.",
+    "numeric_example": "Бюджет відділів у Excel: 20 статей × 12 колонок місяців = 20 широких рядків.\n• Після `Table.UnpivotOtherColumns(Source, {\"Відділ\", \"Стаття\"}, \"Місяць\", \"План_Грн\")` отримуємо 240 плоских рядків.\n• Коли у січні 2027 фіндиректор додає 13-ту колонку `2027-01`, запит із `UnpivotOtherColumns` без жодної правки коду підхоплює ще +20 рядків, тоді як `Table.Unpivot` її ігнорує або падає з помилкою.",
+    "ua_context_note": "Перед Unpivot обов'язково видаляй підсумкові колонки «Разом за рік» («Итого» / «Total») та порожні роздільники, інакше `UnpivotOtherColumns` підхопить підсумок як ще один місяць і подвоїть увесь бюджет!",
+    "code_snippet": "// Правильно: фіксуємо лише ключі, решту місяців розгортаємо динамічно\nlet\n    NoTotals = Table.RemoveColumns(Source, {\"Разом_Рік\"}, MissingField.Ignore),\n    Unpivoted = Table.UnpivotOtherColumns(\n        NoTotals, {\"Відділ\", \"Стаття\"}, \"Місяць\", \"План_Грн\"\n    )\nin\n    Unpivoted",
+    "code_language": "Power Query M",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ генерує `Table.Unpivot` із жорстким списком місяців і забуває видалити колонку «Разом»",
+      "mistake_description": "LLM часто перераховує всі колонки `{\"Січ\", \"Лют\", ...}` у `Table.Unpivot` замість `Table.UnpivotOtherColumns`, через що наступного місяця дані тихо не потрапляють у модель або подвоюються колонкою «Разом».",
+      "red_flags": [
+        "У M-коді використано `Table.Unpivot` із переліком дат/місяців замість `Table.UnpivotOtherColumns`",
+        "Перед Unpivot не видалено підсумкову колонку «Разом / Total»",
+        "Колонка `Місяць` після Unpivot залишилась текстом без перетворення на тип `Date` для зв'язку з `Dim_Date`"
+      ],
+      "verification_prompt": "Заміни `Table.Unpivot` на `Table.UnpivotOtherColumns`, зафіксувавши лише ключові колонки. Додай `Table.RemoveColumns(..., MissingField.Ignore)` для колонок «Разом/Total» перед розгортанням і приведи нову колонку періоду до `type date`."
+    },
+    "free_recall": {
+      "question": "Чому для бюджетних таблиць із місяцями по колонках треба використовувати `Unpivot Other Columns`, а не `Unpivot Columns`, і яка головна пастка перед цим кроком?",
+      "ideal_answer": "`Table.UnpivotOtherColumns` фіксує лише ключові колонки, тому нові місяці автоматично розгортаються у рядки без правок M-коду. Головна пастка — забути видалити колонку «Разом за рік», яка інакше стане «13-м місяцем» і подвоїть суму бюджету.",
+      "key_points": [
+        "Фіксуємо незмінні ключі через `Table.UnpivotOtherColumns`",
+        "Нові колонки місяців підхоплюються автоматично без дрейфу схеми",
+        "Видалити колонку «Разом / Total» ДО Unpivot, щоб не подвоїти суми"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "grid_xray",
+      "title": "Unpivot: широкі місяці → плоский Факт",
+      "subtitle": "Чому «Разом» перед Unpivot подвоює бюджет",
+      "fatigue_default_step": 1,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Широка таблиця ❌",
+          "caption": "Колонка «Разом» потрапить в Unpivot і подвоїть план (200к → 400к)!",
+          "metric_badge": "SUM: 400к (×2!)",
+          "metric_tone": "rose",
+          "columns": ["Стаття", "Січ", "Лют", "Разом"],
+          "rows": [
+            {"cells": ["Оренда", "100к", "100к", "200к"], "tone": "rose", "tag": "ПАСТКА"}
+          ],
+          "actors": [
+            {"id": "wide", "kind": "table", "label": "Excel Бюджет", "value": "Січ · Лют", "x": 0.19, "y": 0.34, "tone": "sky"},
+            {"id": "total", "kind": "alert", "label": "Кол. «Разом»", "value": "+200к ПАСТКА", "x": 0.19, "y": 0.72, "tone": "rose", "pulse": true},
+            {"id": "pbi", "kind": "report", "label": "Power BI SUM", "value": "400к (×2!)", "x": 0.80, "y": 0.52, "tone": "rose", "pulse": true, "badge": "ПОДВОЄНО"}
+          ],
+          "edges": [
+            {"from_id": "wide", "to_id": "pbi", "label": "200к", "packet_text": "100к", "tone": "sky", "style": "flow", "packet_count": 2, "curved": -0.15},
+            {"from_id": "total", "to_id": "pbi", "label": "+200к дубль!", "packet_text": "×2", "tone": "rose", "style": "blocked", "packet_count": 3, "curved": 0.18}
+          ],
+          "callouts": [
+            {"text": "«Разом» стало 3-м місяцем!", "x": 0.50, "y": 0.12, "tone": "rose"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "Unpivot Other ✅",
+          "caption": "Прибрали «Разом» → розгорнули інші колонки → готово для Dim_Date.",
+          "metric_badge": "SUM: 200к (Точно)",
+          "metric_tone": "emerald",
+          "columns": ["Стаття", "Місяць", "План"],
+          "rows": [
+            {"cells": ["Оренда", "2026-01", "100к"], "tone": "emerald", "tag": "OK"},
+            {"cells": ["Оренда", "2026-02", "100к"], "tone": "emerald", "tag": "OK"}
+          ],
+          "actors": [
+            {"id": "wide", "kind": "table", "label": "Ключі: Стаття", "value": "Січ · Лют · +2027", "x": 0.18, "y": 0.52, "tone": "sky"},
+            {"id": "clean", "kind": "filter", "label": "UnpivotOther", "value": "Без «Разом»", "x": 0.50, "y": 0.52, "tone": "emerald"},
+            {"id": "pbi", "kind": "shield", "label": "Fact_Budget", "value": "200к ✅", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true, "badge": "Dim_Date OK"}
+          ],
+          "edges": [
+            {"from_id": "wide", "to_id": "clean", "label": "Фільтр", "packet_text": "місяці", "tone": "sky", "style": "flow", "packet_count": 2},
+            {"from_id": "clean", "to_id": "pbi", "label": "Плоскі рядки", "packet_text": "100к", "tone": "emerald", "style": "flow", "packet_count": 3}
+          ],
+          "callouts": [
+            {"text": "Новий місяць 2027-01 додасться сам!", "x": 0.50, "y": 0.12, "tone": "emerald"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "bug_hunter",
+    "bug_hunter_challenge": {
+      "instruction": "Claude написав M-код для щомісячного бюджету. У січні 2027 нова колонка `2027-01` не потрапила в Power BI. Тапни на проблемний рядок:",
+      "lines": [
+        {"line_no": 1, "text": "let", "is_bug": false},
+        {"line_no": 2, "text": "  Clean = Table.RemoveColumns(Src, {\"Разом\"}, MissingField.Ignore),", "is_bug": false},
+        {"line_no": 3, "text": "  Flat = Table.Unpivot(Clean, {\"2026-11\", \"2026-12\"}, \"Місяць\", \"Сума\")", "is_bug": true},
+        {"line_no": 4, "text": "in Flat", "is_bug": false}
+      ],
+      "fix_explanation": "Рядок 3 жорстко зашив лише `2026-11` і `2026-12`. Заміни на `Table.UnpivotOtherColumns(Clean, {\"Стаття\", \"Відділ\"}, \"Місяць\", \"Сума\")` — тоді `2027-01` підтягнеться автоматично!"
+    },
+    "scenario_question": {
+      "prompt": "Після Unpivot бюджетної Excel-таблиці загальна сума плану в Power BI стала рівно у 2 рази більшою, ніж у файлі. Що трапилося?",
+      "options": [
+        {"id": "a", "text": "Перед Unpivot Other Columns забули видалити колонку «Разом за рік»", "is_correct": true, "feedback": "Точно! Підсумкова колонка розгорнулась як ще один «місяць» і подвоїла всю суму бюджету."},
+        {"id": "b", "text": "Power Query автоматично продублював кожен рядок", "is_correct": false, "feedback": "Unpivot не дублює дані сам по собі — він лише перекладає колонки у рядки."},
+        {"id": "c", "text": "Не було ввімкнено Query Folding", "is_correct": false, "feedback": "Excel-файли взагалі не підтримують SQL Query Folding — причина саме у підсумковій колонці."}
+      ]
+    }
+  },
+  {
+    "id": "pq_020_combine_files_schema_drift",
+    "title": "Combine Files із папки: як дрейф схеми та тимчасовий файл `~$` ламають оновлення",
+    "module": "Power Query",
+    "wave": 2,
+    "order_index": 20,
+    "fatigue_friendly": true,
+    "cognitive_load": 2,
+    "xp_reward": 35,
+    "prerequisites": ["ua_pq_006_edrpou_query_folding", "pq_019_unpivot_other_columns"],
+    "tags": ["Power Query", "Combine Files", "Append", "Дрейф схеми"],
+    "eli5": {
+      "analogy_title": "Трафарет із першого файлу і сміття в папці",
+      "story": "Коли ти просиш Power Query склеїти 12 місячних Excel-файлів із папки, він бере найперший файл (Січень) і вирізає з нього картонний трафарет колонок. Якщо у березні бухгалтер додав нову колонку «Доставка» — трафарет її просто не побачить і тихо викине! А якщо хтось прямо зараз тримає Excel відкритим, Windows створює прихований файл `~$Березень.xlsx` — і Power Query ламається, намагаючись прочитати цей пустий замок.",
+      "one_rule": "У запиті From Folder: 1) відфільтруй приховані файли й префікс `~$` на старті; 2) склеюй таблиці через `Table.Combine`, а не жорсткий Expand по прикладу першого файлу."
+    },
+    "tldr": "Стандартний майстер Combine Files жорстко фіксує колонки за першим файлом-прикладом: нові колонки у свіжих місяцях тихо зникають, а відкритий файл `~$` або перейменований заголовок зриває оновлення.",
+    "plain_explanation": "При підключенні до папки (SharePoint/OneDrive/локальна мережа) Power Query створює функцію `Transform File` і потім розгортає колонки за жорстким списком із `Sample File` плюс додає автокрок `Changed Type` для всіх колонок. На реальній українській папці це створює три збої: (1) lock-файли `~$` дають помилку читання; (2) нова колонка у пізнішому файлі мовчки відкидається при Expand; (3) відсутня колонка ламає `Changed Type`. Рішення — фільтрувати `Attributes[Hidden] = false` та `not Text.StartsWith([Name], \"~$\")` і об'єднувати таблиці через `Table.Combine`, який зберігає об'єднання всіх колонок і заповнює прогалини `null`.",
+    "numeric_example": "Папка щомісячних витрат логістики (Січ–Бер): у Січні та Лютому 3 колонки (`Дата`, `Перевізник`, `Фрахт`). У Березні додали 4-ту колонку `Доставка_Грн` на 90 000 грн.\n• Стандартний `Table.ExpandTableColumn(..., {\"Дата\", \"Перевізник\", \"Фрахт\"})`: колонка `Доставка_Грн` (90 000 грн) БЕЗ ЖОДНОЇ ПОМИЛКИ зникає зі звіту!\n• `Table.Combine(Invoked[Transform File])`: зберігає всі 4 колонки, для Січня–Лютого ставить `null`, а 90 000 грн Березня чесно потрапляють у P&L.",
+    "ua_context_note": "Запити до локальної папки Excel/CSV взагалі не мають SQL Query Folding (`No Folding`). Тому фільтруй файли за розширенням `.xlsx` і датою модифікації ДО виклику функції читання бінарників `Content`.",
+    "code_snippet": "// Безпечне об'єднання файлів папки зі збереженням нових колонок\nlet\n    Source = Folder.Files(\"C:\\Finance\\Monthly_Logistics\"),\n    CleanFiles = Table.SelectRows(Source, each\n        Text.Lower([Extension]) = \".xlsx\"\n        and [Attributes]?[Hidden]? <> true\n        and not Text.StartsWith([Name], \"~$\")\n    ),\n    Invoked = Table.AddColumn(CleanFiles, \"Data\", each TransformFile([Content])),\n    Combined = Table.Combine(Invoked[Data])\nin\n    Combined",
+    "code_language": "Power Query M",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ копіює жорсткий `Table.ExpandTableColumn` із зафіксованими іменами колонок і не відсіює `~$`",
+      "mistake_description": "Агент генерує стандартний шаблон Power Query, який падає, щойно фінансист відкрив файл у папці (`~$`), або мовчки ігнорує нові колонки витрат, додані після першого місяця.",
+      "red_flags": [
+        "У `Folder.Files` немає фільтра `not Text.StartsWith([Name], \"~$\")` та `[Attributes][Hidden] <> true`",
+        "Розгортання після `Transform File` зроблено через `Table.ExpandTableColumn` із захардкодженим списком колонок замість `Table.Combine`",
+        "Після об'єднання стоїть автокрок `Changed Type`, який падає, якщо в якомусь файлі перейменували колонку"
+      ],
+      "verification_prompt": "Перевір цей M-код об'єднання файлів із папки: 1) додай фільтр розширення, `Hidden <> true` і відсіювання `~$`; 2) заміни жорсткий Expand на `Table.Combine` (додавши колонку імені файлу всередині функції-трансформера); 3) перенеси `Changed Type` лише на гарантовані ключові колонки."
+    },
+    "free_recall": {
+      "question": "Чому стандартний Combine Files із папки в Power Query може тихо втратити нову колонку з березневого Excel або впасти через відкритий файл — і як це виправити?",
+      "ideal_answer": "Майстер фіксує список колонок за першим файлом-прикладом при Expand, тому нові колонки з наступних файлів відкидаються без помилки; а відкритий Excel створює lock-файл `~$`. Фікс: фільтр `Hidden <> true` і `not Text.StartsWith([Name], \"~$\")` + об'єднання через `Table.Combine`.",
+      "key_points": [
+        "Фільтрувати `~$`, приховані файли та чужі розширення до читання бінарників",
+        "Жорсткий Expand по Sample File мовчки губить нові колонки",
+        "`Table.Combine` зберігає всі колонки всіх файлів і заповнює прогалини `null`"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "pipeline_flow",
+      "title": "Combine Files: дрейф схеми і файл `~$`",
+      "subtitle": "Чому 90 000 грн із березня зникли без помилки",
+      "fatigue_default_step": 1,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Жорсткий Expand ❌",
+          "caption": "Трафарет Січня пропустив нову колонку «Доставка» (-90к) і впав на `~$`.",
+          "metric_badge": "-90 000 грн втрачено!",
+          "metric_tone": "rose",
+          "nodes": [
+            {"id": "n1", "title": "Folder.Files (є ~$)", "badge": "Збій!", "tone": "rose", "edge_label": "4 файли"},
+            {"id": "n2", "title": "Expand по Січню", "badge": "3 кол.", "tone": "rose", "edge_label": "Обрізано!"},
+            {"id": "n3", "title": "Auto Changed Type", "badge": "Помилка", "tone": "amber", "edge_label": "Стоп"}
+          ],
+          "actors": [
+            {"id": "folder", "kind": "warehouse", "label": "Папка + ~$Бер", "value": "4 файли", "x": 0.18, "y": 0.52, "tone": "amber"},
+            {"id": "expand", "kind": "alert", "label": "Expand (Січ)", "value": "Лише 3 кол.", "x": 0.50, "y": 0.52, "tone": "rose", "pulse": true},
+            {"id": "lost", "kind": "report", "label": "P&L Звіт", "value": "-90к ЗНИКЛО!", "x": 0.82, "y": 0.52, "tone": "rose", "crossed_out": true}
+          ],
+          "edges": [
+            {"from_id": "folder", "to_id": "expand", "label": "~$ lock!", "packet_text": "~$", "tone": "amber", "style": "blocked", "packet_count": 2},
+            {"from_id": "expand", "to_id": "lost", "label": "Обрізано!", "packet_text": "-90к", "tone": "rose", "style": "blocked", "packet_count": 3}
+          ],
+          "callouts": [
+            {"text": "Трафарет Січня викинув Доставку!", "x": 0.50, "y": 0.12, "tone": "rose"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "Фільтр + Combine ✅",
+          "caption": "Відсіяли `~$`, а `Table.Combine` чесно підхопив 4-ту колонку Березня.",
+          "metric_badge": "4 колонки · +90к OK",
+          "metric_tone": "emerald",
+          "nodes": [
+            {"id": "n1", "title": "Фільтр .xlsx & без ~$ ", "badge": "Чисто", "tone": "emerald", "edge_label": "3 файли"},
+            {"id": "n2", "title": "Table.Combine()", "badge": "Усі кол.", "tone": "emerald", "edge_label": "4 кол."},
+            {"id": "n3", "title": "Типи ключових полів", "badge": "Стійко", "tone": "sky", "edge_label": "Готово"}
+          ],
+          "actors": [
+            {"id": "filter", "kind": "filter", "label": "Фільтр без ~$ ", "value": "3 .xlsx", "x": 0.18, "y": 0.52, "tone": "sky"},
+            {"id": "combine", "kind": "server", "label": "Table.Combine", "value": "Усі 4 кол.", "x": 0.50, "y": 0.52, "tone": "emerald"},
+            {"id": "pnl", "kind": "shield", "label": "Чистий P&L", "value": "+90к OK ✅", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "filter", "to_id": "combine", "label": "Чисто", "packet_text": ".xlsx", "tone": "sky", "style": "flow", "packet_count": 2},
+            {"from_id": "combine", "to_id": "pnl", "label": "4 колонки", "packet_text": "+90к", "tone": "emerald", "style": "flow", "packet_count": 3}
+          ],
+          "callouts": [
+            {"text": "Table.Combine зберігає нові колонки!", "x": 0.50, "y": 0.12, "tone": "emerald"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "scenario_choice",
+    "scenario_question": {
+      "prompt": "У березні логісти додали в щомісячний Excel-шаблон нову колонку `Доставка_Грн` (90 000 грн). Power Query оновився без помилок, але цих 90 000 грн немає в Power BI. Чому?",
+      "options": [
+        {"id": "a", "text": "Крок Expand перелічує лише колонки першого файлу (Січня) і мовчки ігнорує нові колонки", "is_correct": true, "feedback": "Бінго! Це класичний тихий дрейф схеми у Combine Files — заміни Expand на `Table.Combine`."},
+        {"id": "b", "text": "Power Query не вміє читати більше 3 колонок з Excel", "is_correct": false, "feedback": "Обмеження тут не в кількості колонок, а в захардкодженому списку Expand із файлу-прикладу."},
+        {"id": "c", "text": "Спрацював Query Folding і відрізав зайву колонку", "is_correct": false, "feedback": "Локальні Excel-файли не підтримують SQL Query Folding."}
+      ]
+    }
+  },
+  {
+    "id": "pbi_021_calculate_keep_remove",
+    "title": "CALCULATE: перезапис фільтрів, KEEPFILTERS і REMOVEFILTERS без сюрпризів",
+    "module": "Power BI",
+    "wave": 2,
+    "order_index": 21,
+    "fatigue_friendly": true,
+    "cognitive_load": 2,
+    "xp_reward": 35,
+    "prerequisites": ["pbi_007_dax_matrix_totals"],
+    "tags": ["DAX", "CALCULATE", "KEEPFILTERS", "REMOVEFILTERS", "Power BI"],
+    "eli5": {
+      "analogy_title": "Фломастер, що стирає чужі написи, проти прозорої плівки",
+      "story": "Уяви, що таблиця в Power BI показує рядки по містах (Київ, Львів, Одеса). Якщо ти напишеш звичайний `CALCULATE([Виручка], Dim_City[Місто] = \"Київ\")`, він працює як грубий фломастер: СТИРАЄ фільтр рядка («Львів») і пише поверх «Київ» — тому біля Львова й Одеси теж стоятиме виручка Києва! А `KEEPFILTERS` працює як прозора плівка поверх фільтра рядка: він залишає «Львів» І додає «Київ» (перетин = порожньо), тому цифра з'явиться ТІЛЬКИ у рядку Києва!",
+      "one_rule": "`CALCULATE(Міра, Колонка = X)` ПЕРЕЗАПИСУЄ фільтр по цій колонці. Щоб перетинати фільтри — обгортай у `KEEPFILTERS(...)`, щоб зняти фільтр (для частки %) — використовуй `REMOVEFILTERS(...)`."
+    },
+    "tldr": "Простий фільтр у `CALCULATE` замінює наявний фільтр тієї самої колонки (малюючи однакову цифру у всіх рядках). `KEEPFILTERS` додає перетин фільтрів, а `REMOVEFILTERS` явно очищає контекст для знаменника часток.",
+    "plain_explanation": "За документацією Microsoft Learn і SQLBI, `CALCULATE` при простому предикаті `Table[Col] = \"A\"` внутрішньо розгортається у `FILTER(ALL(Table[Col]), Table[Col] = \"A\")` — тобто спершу знімає попередній фільтр із цієї колонки і накладає новий. Це ламає таблиці, коли у рядках стоїть та сама колонка. `KEEPFILTERS` забороняє знімати наявний фільтр, а `REMOVEFILTERS` (сучасний синонім модифікатора `ALL`) читабельно знімає фільтри для розрахунку частки `% від загального`.",
+    "numeric_example": "Продажі по містах: Київ = 500к, Львів = 300к, Одеса = 200к (Разом = 1 000к).\n• `CALCULATE([Виручка], Dim_City[Місто] = \"Київ\")`: у рядку Київ → 500к, у рядку Львів → **500к**, у рядку Одеса → **500к** (перезаписало фільтр міста!).\n• `CALCULATE([Виручка], KEEPFILTERS(Dim_City[Місто] = \"Київ\"))`: Київ → **500к**, Львів → BLANK, Одеса → BLANK.\n• Частка міста: `DIVIDE([Виручка], CALCULATE([Виручка], REMOVEFILTERS(Dim_City[Місто])))` → Київ **50%**, Львів **30%**, Одеса **20%**.",
+    "ua_context_note": "Коли робиш міру «% від загального» для матриці з ієрархією (Регіон → Місто), `REMOVEFILTERS(Dim_City)` очистить усю таблицю довідника, тоді як `REMOVEFILTERS(Dim_City[Місто])` збереже фільтр Регіону — звіряй, чи не виходить `100%` у кожному рядку!",
+    "code_snippet": "-- 1. Перетин із фільтром візуалу (без перезапису)\nВиручка_Київ =\nCALCULATE([Виручка], KEEPFILTERS(Dim_City[Місто] = \"Київ\"))\n\n-- 2. Частка міста у загальній виручці\nЧастка_Міста_% =\nDIVIDE(\n    [Виручка],\n    CALCULATE([Виручка], REMOVEFILTERS(Dim_City[Місто]))\n)",
+    "code_language": "DAX",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ пише `CALCULATE(..., Col = X)` без `KEEPFILTERS` або `FILTER(Fact_Sales, ...)` замість фільтра довідника",
+      "mistake_description": "Агент генерує простий предикат у `CALCULATE`, через що в матриці по тій самій колонці дублюється одне число в усіх рядках, або прибирає фільтр не з тієї колонки у частках %, видаючи скрізь 100%.",
+      "red_flags": [
+        "У матриці по категоріях/містах у кожному рядку повторюється одна й та сама цифра",
+        "У мірі частки `%` стоїть `100%` у кожному рядку (знаменник не зняв фільтр через `REMOVEFILTERS`)",
+        "Усередині `CALCULATE` передано `FILTER(Fact_Sales, ...)` замість `KEEPFILTERS(Dim[Col] = ...)`"
+      ],
+      "verification_prompt": "Перевір цю DAX-міру в контексті матриці по тій самій колонці: 1) чи не перезаписує `CALCULATE` фільтр візуалу (де потрібен `KEEPFILTERS`); 2) чи знімає знаменник частки правильний рівень через `REMOVEFILTERS`; 3) прибери повільний `FILTER` по всій таблиці фактів."
+    },
+    "free_recall": {
+      "question": "Чим у DAX відрізняються `CALCULATE([M], Dim[City]=\"Київ\")`, `KEEPFILTERS(Dim[City]=\"Київ\")` та `REMOVEFILTERS(Dim[City])` на матриці по містах?",
+      "ideal_answer": "Звичайний предикат у `CALCULATE` перезаписує фільтр міста — покаже виручку Києва в кожному рядку (Львів, Одеса). `KEEPFILTERS` зберігає фільтр рядка і робить перетин — покаже 500к лише в рядку Києва. `REMOVEFILTERS` знімає фільтр міста для знаменника частки %.",
+      "key_points": [
+        "`CALCULATE` за замовчуванням перезаписує фільтр на тій самій колонці",
+        "`KEEPFILTERS` виконує перетин із поточним контекстом візуалу",
+        "`REMOVEFILTERS` очищає контекст колонки/таблиці для знаменника часток"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "grid_xray",
+      "title": "CALCULATE: перезапис vs KEEPFILTERS",
+      "subtitle": "Матриця продажів по містах (Київ 500к, Львів 300к)",
+      "fatigue_default_step": 1,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Без KEEPFILTERS ❌",
+          "caption": "CALCULATE стер фільтр «Львів» і намалював 500к Києва в обох рядках!",
+          "metric_badge": "Перезапис контексту!",
+          "metric_tone": "rose",
+          "columns": ["Місто", "Факт", "Міра Київ"],
+          "rows": [
+            {"cells": ["Київ", "500к", "500к"], "tone": "sky", "tag": "OK"},
+            {"cells": ["Львів", "300к", "500к"], "tone": "rose", "tag": "ПЕРЕЗАПИС!"}
+          ],
+          "actors": [
+            {"id": "row", "kind": "table", "label": "Рядок: Львів", "value": "300к", "x": 0.18, "y": 0.52, "tone": "sky"},
+            {"id": "calc", "kind": "alert", "label": "CALCULATE", "value": "Стер Львів!", "x": 0.50, "y": 0.52, "tone": "rose", "pulse": true},
+            {"id": "out", "kind": "report", "label": "Клітинка Львів", "value": "500к (Київ!)", "x": 0.82, "y": 0.52, "tone": "rose", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "row", "to_id": "calc", "label": "Львів", "packet_text": "300к", "tone": "sky", "style": "blocked", "packet_count": 2},
+            {"from_id": "calc", "to_id": "out", "label": "Перезапис", "packet_text": "500к", "tone": "rose", "style": "flow", "packet_count": 3}
+          ],
+          "callouts": [
+            {"text": "Фломастер CALCULATE стер фільтр рядка!", "x": 0.50, "y": 0.12, "tone": "rose"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "З KEEPFILTERS ✅",
+          "caption": "KEEPFILTERS зберіг фільтр рядка: перетин «Львів ∩ Київ» = порожньо.",
+          "metric_badge": "Чистий перетин OK",
+          "metric_tone": "emerald",
+          "columns": ["Місто", "Факт", "Міра Київ"],
+          "rows": [
+            {"cells": ["Київ", "500к", "500к"], "tone": "emerald", "tag": "ЗБІГ"},
+            {"cells": ["Львів", "300к", "—"], "tone": "muted", "tag": "BLANK"}
+          ],
+          "actors": [
+            {"id": "kyiv", "kind": "table", "label": "Рядок: Київ", "value": "Київ ∩ Київ", "x": 0.19, "y": 0.34, "tone": "emerald"},
+            {"id": "lviv", "kind": "table", "label": "Рядок: Львів", "value": "Львів ∩ Київ", "x": 0.19, "y": 0.72, "tone": "muted"},
+            {"id": "keep", "kind": "filter", "label": "KEEPFILTERS", "value": "Перетин ∩", "x": 0.51, "y": 0.52, "tone": "sky"},
+            {"id": "out", "kind": "shield", "label": "Матриця OK", "value": "500к / BLANK", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "kyiv", "to_id": "keep", "label": "Збіг", "packet_text": "500к", "tone": "emerald", "style": "flow", "packet_count": 2, "curved": -0.15},
+            {"from_id": "lviv", "to_id": "keep", "label": "∅", "packet_text": "—", "tone": "muted", "style": "dashed", "packet_count": 1, "curved": 0.15},
+            {"from_id": "keep", "to_id": "out", "label": "Точно", "packet_text": "OK", "tone": "emerald", "style": "flow", "packet_count": 2}
+          ],
+          "callouts": [
+            {"text": "Прозора плівка KEEPFILTERS зберегла рядки!", "x": 0.50, "y": 0.12, "tone": "emerald"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "bug_hunter",
+    "bug_hunter_challenge": {
+      "instruction": "У матриці по містах міра «Виручка Києва» помилково показує 500 000 грн навіть у рядку Львова та Одеси. Тапни на проблемний рядок DAX:",
+      "lines": [
+        {"line_no": 1, "text": "Виручка_Київ =", "is_bug": false},
+        {"line_no": 2, "text": "CALCULATE(", "is_bug": false},
+        {"line_no": 3, "text": "  [Виручка],", "is_bug": false},
+        {"line_no": 4, "text": "  Dim_City[Місто] = \"Київ\"", "is_bug": true},
+        {"line_no": 5, "text": ")", "is_bug": false}
+      ],
+      "fix_explanation": "Рядок 4 перезаписує фільтр міста у кожному рядку матриці! Обгорни його в `KEEPFILTERS(Dim_City[Місто] = \"Київ\")`, щоб зберегти контекст рядка."
+    },
+    "scenario_question": {
+      "prompt": "Твоя міра частки категорії показує `100%` у кожному рядку таблиці по категоріях. У чому причина?",
+      "options": [
+        {"id": "a", "text": "Знаменник не очистив фільтр категорії через `REMOVEFILTERS(Dim_Product[Category])`", "is_correct": true, "feedback": "Точно! Без `REMOVEFILTERS` і чисельник, і знаменник бачать лише поточну категорію → ділення числа на себе дає 100%."},
+        {"id": "b", "text": "Забули використати `KEEPFILTERS` у знаменнику", "is_correct": false, "feedback": "`KEEPFILTERS` зберігає фільтри, а для знаменника частки їх навпаки треба зняти."},
+        {"id": "c", "text": "Потрібно замінити `DIVIDE` на оператор `/`", "is_correct": false, "feedback": "Оператор `/` дасть ті самі 100%, ще й ризик Infinity при нулі."}
+      ]
+    }
+  },
+  {
+    "id": "pbi_022_dim_date_time_intelligence",
+    "title": "Time Intelligence і `Dim_Date`: чому `SAMEPERIODLASTYEAR` повертає пустоту",
+    "module": "Power BI",
+    "wave": 2,
+    "order_index": 22,
+    "fatigue_friendly": true,
+    "cognitive_load": 2,
+    "xp_reward": 35,
+    "prerequisites": ["pbi_004_star_schema", "pbi_021_calculate_keep_remove"],
+    "tags": ["DAX", "Time Intelligence", "Dim_Date", "Power BI"],
+    "eli5": {
+      "analogy_title": "Календар із вирваними вихідними ламає машину часу",
+      "story": "Уяви, що ти хочеш відмотати календар рівно на 1 рік назад (`SAMEPERIODLASTYEAR`), але користуєшся не нормальним календарем, а блокнотом продажів, де в неділю й свята сторінки просто вирвані (бо продажів не було). Коли машина часу DAX намагається перестрибнути на 365 днів назад і натикається на «дірку» або цілочисельний ключ `20261015` без мітки Date Table — вона ламається й показує пустоту!",
+      "one_rule": "Для класичних Time Intelligence (`DATESYTD`, `SAMEPERIODLASTYEAR`) обов'язкова окрема таблиця `Dim_Date` із суцільним діапазоном дат (цілі роки, без дірок і дублів) + кнопка `Mark as Date Table` + вимкнений `Auto Date/Time`."
+    },
+    "tldr": "Класичні функції Time Intelligence у DAX вимагають окрему суцільну таблицю `Dim_Date` (унікальні дати без пропусків і null) із обов'язковою міткою `Mark as Date Table` — інакше YoY/YTD повертають BLANK або помилку.",
+    "plain_explanation": "За правилами Microsoft Learn, колонка дат у `Dim_Date` має відповідати 4 критеріям валідації: (1) тип `Date`/`DateTime`; (2) унікальні значення (1 рядок = 1 день); (3) без `NULL`; (4) суцільний неперервний діапазон цілими роками (з 1 січня по 31 грудня). Кнопка `Mark as Date Table` критична особливо тоді, коли зв'язок із фактом іде по цілочисельному сурогатному ключу (`DateKey = 20261015` із DWH): без цієї мітки Power BI не знімає сусідні фільтри таблиці дат і не запускає зсув періоду. Глобальне налаштування `Auto Date/Time` варто вимикати, бо воно створює приховану таблицю на кожну колонку дати і роздуває модель.",
+    "numeric_example": "У DWH таблиця `Fact_Sales` пов'язана з `Dim_Date` по цілочисельному `date_key` (`20261015`). Продажі за Жовтень 2025 = 4 000 000 грн, Жовтень 2026 = 4 800 000 грн.\n• Без `Mark as Date Table` або при передачі `Fact_Sales[DocDate]` (де пропущені неділі) у `SAMEPERIODLASTYEAR(...)`: міра `Виручка ПР` повертає **BLANK** або обрізає 20% днів!\n• З позначеною суцільною `Dim_Date` і `SAMEPERIODLASTYEAR(Dim_Date[Date])`: `Виручка ПР = 4 000 000 грн`, `YoY = +20,0%`.",
+    "ua_context_note": "Коли в таблиці продажів дві дати (дата відвантаження і дата оплати), активним може бути лише ОДИН зв'язок до `Dim_Date`. Другий лишай неактивним (пунктир) і вмикай у потрібній мірі через `USERELATIONSHIP(Fact[PayDate], Dim_Date[Date])`.",
+    "code_snippet": "-- Правильно: передаємо ВИКЛЮЧНО колонку позначеної Dim_Date\nВиручка_YTD =\nCALCULATE([Виручка], DATESYTD(Dim_Date[Date]))\n\nВиручка_Минулий_Рік =\nCALCULATE([Виручка], SAMEPERIODLASTYEAR(Dim_Date[Date]))",
+    "code_language": "DAX",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ передає `Fact_Sales[DocDate]` у `SAMEPERIODLASTYEAR` або радить `Auto Date/Time`",
+      "mistake_description": "LLM часто підставляє дату прямо з таблиці фактів (`DATESYTD(Fact_Sales[Date])`), не перевіряє цілочисельний `DateKey` із DWH і не попереджає про обов'язкову дію `Mark as Date Table`.",
+      "red_flags": [
+        "Усередині `DATESYTD` / `SAMEPERIODLASTYEAR` / `DATEADD` передано колонку з `Fact_Sales` замість `Dim_Date[Date]`",
+        "Таблиця `Dim_Date` не позначена через `Mark as Date Table` (особливо при зв'язку по цілочисельному `DateKey`)",
+        "У налаштуваннях Power BI увімкнено `Auto Date/Time`, що роздуває пам'ять прихованими календарями"
+      ],
+      "verification_prompt": "Перевір усі Time Intelligence міри DAX: 1) чи передано виключно `Dim_Date[Date]` (не колонку факту); 2) чи перевірено 4 умови `Mark as Date Table` (унікальні, без null, суцільні, цілі роки); 3) якщо є друга дата (оплата), перепиши через `USERELATIONSHIP`."
+    },
+    "free_recall": {
+      "question": "Які 4 обов'язкові вимоги перевіряє Power BI при `Mark as Date Table`, чому не можна передавати `Fact_Sales[Date]` у `SAMEPERIODLASTYEAR`, і коли `Mark as Date Table` є абсолютно критичним?",
+      "ideal_answer": "4 вимоги: тип Date, унікальні значення, без NULL, суцільний діапазон без дірок (цілі роки). У `Fact_Sales[Date]` є пропуски у вихідні та дублі, що ламає зсув часу. `Mark as Date Table` критично потрібна при класичному Time Intelligence і коли зв'язок до факту йде по цілочисельному `DateKey` (як `20261015`).",
+      "key_points": [
+        "4 правила Dim_Date: Date-тип, унікальність, без NULL, суцільні цілі роки",
+        "Передавати тільки `Dim_Date[Date]`, ніколи не дату таблиці фактів",
+        "`Mark as Date Table` критична для класичного TI та зв'язку по integer `DateKey`"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "pipeline_flow",
+      "title": "Time Intelligence: пастка без Dim_Date",
+      "subtitle": "Чому SAMEPERIODLASTYEAR дає BLANK на Fact[Date]",
+      "fatigue_default_step": 1,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Дата з Факту ❌",
+          "caption": "Дірки у вихідні + зв'язок по int DateKey без мітки → YoY = BLANK!",
+          "metric_badge": "Виручка ПР: BLANK ❌",
+          "metric_tone": "rose",
+          "nodes": [
+            {"id": "n1", "title": "Fact_Sales[DocDate]", "badge": "Є дірки!", "tone": "rose", "edge_label": "Пропуски"},
+            {"id": "n2", "title": "SAMEPERIODLASTYEAR", "badge": "Збій", "tone": "rose", "edge_label": "BLANK"}
+          ],
+          "actors": [
+            {"id": "fact", "kind": "table", "label": "Fact[DocDate]", "value": "Вирвані неділі", "x": 0.19, "y": 0.52, "tone": "amber"},
+            {"id": "ti", "kind": "clock", "label": "SAMEPERIOD -1Y", "value": "Наткнувся на дірку", "x": 0.51, "y": 0.52, "tone": "rose", "pulse": true},
+            {"id": "blank", "kind": "alert", "label": "YoY Звіт", "value": "BLANK ❌", "x": 0.82, "y": 0.52, "tone": "rose", "crossed_out": true}
+          ],
+          "edges": [
+            {"from_id": "fact", "to_id": "ti", "label": "Пропуски", "packet_text": "null", "tone": "amber", "style": "blocked", "packet_count": 2},
+            {"from_id": "ti", "to_id": "blank", "label": "Збій", "packet_text": "BLANK", "tone": "rose", "style": "blocked", "packet_count": 2}
+          ],
+          "callouts": [
+            {"text": "Календар із дірками ламає машину часу!", "x": 0.50, "y": 0.12, "tone": "rose"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "Marked Dim_Date ✅",
+          "caption": "Суцільний календар 365 дн. + Mark as Date Table → точний зсув YoY.",
+          "metric_badge": "ПР: 4,0 млн (+20% YoY)",
+          "metric_tone": "emerald",
+          "nodes": [
+            {"id": "n1", "title": "Dim_Date [Marked]", "badge": "365 дн.", "tone": "emerald", "edge_label": "1 -> *"},
+            {"id": "n2", "title": "SAMEPERIODLASTYEAR", "badge": "Точно", "tone": "emerald", "edge_label": "+20% YoY"}
+          ],
+          "actors": [
+            {"id": "dim", "kind": "clock", "label": "Dim_Date", "value": "365 дн. Marked", "x": 0.19, "y": 0.52, "tone": "emerald"},
+            {"id": "ti", "kind": "filter", "label": "SAMEPERIOD -1Y", "value": "Зсув 2025", "x": 0.51, "y": 0.52, "tone": "sky"},
+            {"id": "yoy", "kind": "shield", "label": "YoY Звіт", "value": "+20% (4,0M) ✅", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "dim", "to_id": "ti", "label": "1 → *", "packet_text": "Date", "tone": "emerald", "style": "flow", "packet_count": 2},
+            {"from_id": "ti", "to_id": "yoy", "label": "4.8M vs 4.0M", "packet_text": "+20%", "tone": "emerald", "style": "flow", "packet_count": 3}
+          ],
+          "callouts": [
+            {"text": "Mark as Date Table увімкнув точний YoY!", "x": 0.50, "y": 0.12, "tone": "emerald"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "bug_hunter",
+    "bug_hunter_challenge": {
+      "instruction": "Міра порівняння з минулим роком повертає помилку або неповні цифри у вихідні. Тапни на неправильний рядок DAX:",
+      "lines": [
+        {"line_no": 1, "text": "Виручка_ПР =", "is_bug": false},
+        {"line_no": 2, "text": "CALCULATE(", "is_bug": false},
+        {"line_no": 3, "text": "  [Виручка],", "is_bug": false},
+        {"line_no": 4, "text": "  SAMEPERIODLASTYEAR(Fact_Sales[DocDate])", "is_bug": true},
+        {"line_no": 5, "text": ")", "is_bug": false}
+      ],
+      "fix_explanation": "Рядок 4 передає колонку таблиці фактів із пропусками дат і дублікатами. Заміни на `SAMEPERIODLASTYEAR(Dim_Date[Date])` і переконайся, що `Dim_Date` позначено як `Mark as Date Table`."
+    },
+    "scenario_question": {
+      "prompt": "У корпоративному DWH `Fact_Sales` з'єднана з `Dim_Date` по цілочисельному ключу `DateKey` (`20261015`). Звіт за поточний місяць працює, але `DATESYTD(Dim_Date[Date])` повертає пустоту або неправильні цифри. Що зробити першим?",
+      "options": [
+        {"id": "a", "text": "Позначити таблицю `Dim_Date` через Table Tools → `Mark as Date Table` по колонці `[Date]`", "is_correct": true, "feedback": "Точно! При зв'язку по integer `DateKey` Power BI не знає, яка колонка є календарем для Time Intelligence, доки ти явно не позначиш `Dim_Date`."},
+        {"id": "b", "text": "Увімкнути Auto Date/Time у налаштуваннях Power BI", "is_correct": false, "feedback": "Auto Date/Time лише роздує модель прихованими таблицями й конфліктуватиме з `Dim_Date`."},
+        {"id": "c", "text": "Перевести зв'язок у режим Both (двонапрямний)", "is_correct": false, "feedback": "Двонапрямний зв'язок тут не вирішує відсутність метаданих Date Table."}
+      ]
+    }
+  },
+  {
+    "id": "pbi_023_measures_vs_calc_columns",
+    "title": "Міри vs Обчислювані колонки: RAM VertiPaq і пастка неявного Context Transition",
+    "module": "Power BI",
+    "wave": 2,
+    "order_index": 23,
+    "fatigue_friendly": false,
+    "cognitive_load": 3,
+    "xp_reward": 40,
+    "prerequisites": ["pbi_021_calculate_keep_remove"],
+    "tags": ["DAX", "VertiPaq", "Context Transition", "Power BI"],
+    "eli5": {
+      "analogy_title": "Камінь у рюкзаку (колонка) проти калькулятора в руці (міра)",
+      "story": "Обчислювана колонка — це камінь, який ти кладеш у рюкзак моделі: Power BI рахує її один раз при оновленні й назавжди записує в оперативну пам'ять для всіх 5 мільйонів рядків (важко й не реагує на фільтри користувача!). Міра — це калькулятор: вона майже не займає пам'яті і миттєво перераховує суму чи маржу під будь-який фільтр на екрані. А «неявний context transition» — це чарівна кнопка `CALCULATE`, яка ТАЄМНО спрацьовує щоразу, коли ти викликаєш [Міру] всередині рядка!",
+      "one_rule": "Усі числа, суми й відсотки — ТІЛЬКИ Міри (CPU на льоту, 0 RAM). Обчислювані колонки — лише для категорій у зрізах/рядках. Пам'ятай: виклик `[Міри]` у колонці чи `SUMX` запускає прихований `CALCULATE` (context transition)!"
+    },
+    "tldr": "Обчислювані колонки фізично зберігаються в RAM VertiPaq (роздувають модель і бачать лише row context), тоді як міри рахуються динамічно у filter context. Виклик `[Міри]` у row context запускає неявний `CALCULATE` (context transition).",
+    "plain_explanation": "За архітектурою SQLBI/VertiPaq, обчислювана колонка (`Calculated Column`) перераховується лише під час оновлення даних у **контексті рядка** (`row context`) і зберігається в пам'яті — висококардинальні числові колонки (наприклад, `Ціна * Кількість` з копійками) погано стискаються і з'їдають сотні мегабайт RAM. **Міра (`Measure`)** зберігається як код і обчислюється в **контексті фільтрів** (`filter context`). Найпідступніша пастка DAX — **Context Transition**: якщо всередині обчислюваної колонки в `Dim_Product` написати `SUM(Fact_Sales[Amount])`, отримаєш загальний підсумок по всій компанії в кожному рядку (бо немає filter context!). А якщо написати `[Виручка]` (виклик міри) або `CALCULATE(SUM(...))` — DAX автоматично перетворить поточний рядок на фільтр! Увага: якщо в таблиці немає унікального ключа (є дублікати рядків), context transition об'єднає всі дублікати разом.",
+    "numeric_example": "Таблиця `Fact_Sales` (5 000 000 рядків).\n• Варіант А (Обчислювана колонка `RowRevenue = Qty * Price`): +120 МБ зайвої RAM у VertiPaq, повільніше оновлення.\n• Варіант Б (Міра `Виручка = SUMX(Fact_Sales, Fact_Sales[Qty] * Fact_Sales[Price])`): **0 МБ RAM** у сховищі.\n• Пастка Context Transition у колонці таблиці `Dim_Product`: `Col1 = SUM(Fact_Sales[Qty])` поверне `500 000` (уся компанія!) у кожному товарі; а `Col2 = [Всього_Шт]` (прихований `CALCULATE`) поверне реальні продажі саме цього товару.",
+    "ua_context_note": "Коли треба створити текстову категорію («Крупний / Дрібний чек») для фільтра на сторінці — це завдання для обчислюваної колонки (або краще Power Query/SQL). Але НІКОЛИ не створюй обчислювану колонку для `Маржа %` — вона зламається при агрегації в будь-якому візуалі!",
+    "code_snippet": "-- ПОГАНО в обчислюваній колонці Dim_Product (немає filter context -> сума всієї бази!):\nПродажі_Помилка = SUM(Fact_Sales[Amount])\n\n-- ДОБРЕ (виклик міри запускає context transition, краще робити мірою в моделі):\nВиручка = SUMX(Fact_Sales, Fact_Sales[Qty] * Fact_Sales[Price])",
+    "code_language": "DAX",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ створює обчислювані колонки для відсотків/маржі або не помічає прихований Context Transition у `SUMX`",
+      "mistake_description": "LLM часто радить додати Calculated Column `Margin % = (Rev - Cost) / Rev` на 5 млн рядків (що їсть RAM і бреше при сумуванні/усередненні) або вставляє виклик міри всередину `SUMX` по таблиці без унікального ключа, отримуючи спотворені суми й гальмування.",
+      "red_flags": [
+        "Для маржі `%` або співвідношень створено Calculated Column замість Measure",
+        "У `Fact_Sales` на мільйони рядків додано числові Calculated Columns замість ітератора `SUMX` або підготовки в SQL",
+        "Усередині `SUMX(Fact_Sales, [Міра])` викликається міра по таблиці фактів із дубльованими рядками (ризик хибного context transition)"
+      ],
+      "verification_prompt": "Проведи аудит цієї моделі DAX: 1) перенеси всі обчислювані колонки відсотків/сум у міри для економії RAM VertiPaq; 2) перевір усі виклики мір усередині `SUMX`/обчислюваних колонок на небажаний неявний context transition і наявність дубльованих рядків."
+    },
+    "free_recall": {
+      "question": "Чому не можна робити обчислювану колонку для `Маржа %`, як колонки впливають на RAM VertiPaq і що таке неявний Context Transition у DAX?",
+      "ideal_answer": "Обчислювана колонка зберігається в RAM VertiPaq для кожного рядка, не реагує на фільтри і дає хибну агрегацію для відсотків; міри займають 0 RAM і динамічні. Неявний Context Transition — це автоматичний `CALCULATE`, який DAX додає при виклику `[Міри]` у контексті рядка (`SUMX`/колонка), перетворюючи поточний рядок на фільтр (небезпечно при дублікатах рядків).",
+      "key_points": [
+        "Колонки = RAM + row context (тільки для зрізів/категорій); Міри = CPU + filter context",
+        "Відсотки й суми — виключно міри",
+        "Виклик `[Міри]` у row context запускає прихований `CALCULATE` (context transition)"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "bar_delta",
+      "title": "Calculated Column vs Measure (VertiPaq)",
+      "subtitle": "5 млн рядків Fact_Sales: вплив на пам'ять RAM",
+      "fatigue_default_step": 0,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Пам'ять RAM моделі",
+          "caption": "Колонка `Qty*Price` з високою кардинальністю роздуває RAM, а Міра = 0 МБ.",
+          "metric_badge": "+120 МБ зайвої RAM",
+          "metric_tone": "amber",
+          "bars": [
+            {"label": "Calc Column", "value": 215, "max_value": 240, "display": "215 МБ (погане стиснення)", "tone": "rose", "delta_tag": "+120 МБ RAM"},
+            {"label": "Measure (SUMX)", "value": 95, "max_value": 240, "display": "95 МБ (0 МБ додатково)", "tone": "emerald", "delta_tag": "Оптимально"}
+          ],
+          "actors": [
+            {"id": "fact", "kind": "server", "label": "Fact_Sales", "value": "5 000 000 рядк.", "x": 0.19, "y": 0.52, "tone": "sky"},
+            {"id": "col", "kind": "alert", "label": "Calc Column", "value": "+120 МБ RAM", "x": 0.78, "y": 0.28, "tone": "rose", "pulse": true, "badge": "Камінь у рюкзаку"},
+            {"id": "msr", "kind": "shield", "label": "Measure SUMX", "value": "0 МБ RAM ✅", "x": 0.78, "y": 0.74, "tone": "emerald", "pulse": true, "badge": "CPU на льоту"}
+          ],
+          "edges": [
+            {"from_id": "fact", "to_id": "col", "label": "Зберігає в RAM", "packet_text": "215 МБ", "tone": "rose", "style": "blocked", "packet_count": 3, "curved": -0.18},
+            {"from_id": "fact", "to_id": "msr", "label": "Рахує в кліку", "packet_text": "0 МБ", "tone": "emerald", "style": "flow", "packet_count": 2, "curved": 0.18}
+          ],
+          "callouts": [
+            {"text": "Відсотки й суми — ТІЛЬКИ Міри!", "x": 0.50, "y": 0.10, "tone": "emerald"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "Context Transition",
+          "caption": "У колонці Dim_Product голий SUM дає 500к скрізь; [Міра] вмикає фільтр рядка!",
+          "metric_badge": "SUM() vs [Міра] (CALCULATE)",
+          "metric_tone": "emerald",
+          "bars": [
+            {"label": "Голий SUM()", "value": 200, "max_value": 240, "display": "500к в усіх товарах! ❌", "tone": "rose", "delta_tag": "Немає фільтра"},
+            {"label": "[Міра] (CT)", "value": 85, "max_value": 240, "display": "Точна сума SKU ✅", "tone": "emerald", "delta_tag": "Auto CALCULATE"}
+          ],
+          "actors": [
+            {"id": "row", "kind": "table", "label": "Dim_Product SKU", "value": "Row Context", "x": 0.19, "y": 0.52, "tone": "sky"},
+            {"id": "ct", "kind": "filter", "label": "Виклик [Міра]", "value": "Прихований CALCULATE", "x": 0.51, "y": 0.52, "tone": "amber", "pulse": true},
+            {"id": "ok", "kind": "shield", "label": "Fact_Sales", "value": "Фільтр по SKU ✅", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "row", "to_id": "ct", "label": "Row → Filter", "packet_text": "SKU_id", "tone": "sky", "style": "flow", "packet_count": 2},
+            {"from_id": "ct", "to_id": "ok", "label": "Context Transition", "packet_text": "85к", "tone": "emerald", "style": "flow", "packet_count": 2}
+          ],
+          "callouts": [
+            {"text": "[Міра] у рядку = неявний CALCULATE!", "x": 0.50, "y": 0.10, "tone": "amber"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "scenario_choice",
+    "scenario_question": {
+      "prompt": "Ти створив у довіднику `Dim_Product` обчислювану колонку `Test = SUM(Fact_Sales[Qty])` без `CALCULATE`. Що вона покаже для кожного товару?",
+      "options": [
+        {"id": "a", "text": "Однакову загальну суму продажів усієї компанії в кожному рядку (бо в колонці немає filter context)", "is_correct": true, "feedback": "Точно! Без `CALCULATE` (або виклику міри) row context у `Dim_Product` не перетворюється на фільтр для `Fact_Sales`."},
+        {"id": "b", "text": "Кількість продажів конкретного товару", "is_correct": false, "feedback": "Так було б лише з `CALCULATE(SUM(...))` або викликом міри `[Всього_Шт]` (context transition)."},
+        {"id": "c", "text": "Помилку синтаксису DAX", "is_correct": false, "feedback": "Синтаксис валідний, але результат тихо буде хибним для кожного рядка!"}
+      ]
+    }
+  },
+  {
+    "id": "sql_024_window_row_number_lag",
+    "title": "Віконні функції T-SQL: `ROW_NUMBER` для дедуплікації та `LAG` без Self-JOIN",
+    "module": "MS SQL",
+    "wave": 2,
+    "order_index": 24,
+    "fatigue_friendly": true,
+    "cognitive_load": 2,
+    "xp_reward": 40,
+    "prerequisites": ["sql_008_logical_order_and_null"],
+    "tags": ["SQL", "T-SQL", "Window Functions", "ROW_NUMBER", "LAG"],
+    "eli5": {
+      "analogy_title": "Номерки в черзі без знищення людей і погляд через плече",
+      "story": "`GROUP BY` — це м'ясорубка: вона перетворює 10 рядків клієнта в 1 підсумковий рядок і стирає всі деталі. А віконні функції (`OVER`) залишають усі 10 рядків цілими й просто доклеюють поруч нову колонку! `ROW_NUMBER()` роздає унікальні номерки `1, 2, 3` усередині кожного клієнта (щоб легко взяти лише найсвіжіший запис `rn = 1`), а `LAG()` заглядає через плече на попередній місяць, щоб порахувати приріст MoM без страшного JOIN таблиці саму з собою.",
+      "one_rule": "Віконна функція (`OVER`) не стискає рядки. `ROW_NUMBER()` дає строго `1,2,3` (ідеально для дедуплікації), `RANK()` залишає дірки (`1,1,3`), `DENSE_RANK()` без дірок (`1,1,2`), а `LAG()` дістає попередній рядок."
+    },
+    "tldr": "Віконні функції `OVER (PARTITION BY ... ORDER BY ...)` додають розрахунки без згортання рядків. `ROW_NUMBER() = 1` у CTE — стандарт дедуплікації, а `LAG()` рахує динаміку MoM без Self-JOIN.",
+    "plain_explanation": "У T-SQL та SQLite 3.25+ віконні функції виконуються ПІСЛЯ `WHERE` і `GROUP BY` (лише у `SELECT` та `ORDER BY`), тому фільтрувати по `rn = 1` потрібно через зовнішній запит із `CTE`. Ключова відмінність трьох функцій ранжування на однакових сумах (наприклад, 500к і 500к): `ROW_NUMBER` пронумерує `1, 2, 3`; `RANK` дасть `1, 1, 3` (олімпійський пропуск); `DENSE_RANK` дасть `1, 1, 2` (для задач «Топ-3 унікальних рівні»). `LAG(rev, 1, 0) OVER (PARTITION BY dept ORDER BY ym)` миттєво підтягує виручку минулого місяця в межах відділу.",
+    "numeric_example": "У Bronze-таблиці клієнтів `00131564` завантажився двічі: `2026-10-01` (менеджер Іван) і `2026-10-15` (менеджер Олена).\n• `ROW_NUMBER() OVER (PARTITION BY edrpou ORDER BY loaded_at DESC)` дає `rn = 1` для запису від 15 жовтня і `rn = 2` для 1 жовтня.\n• Фільтр `WHERE rn = 1` у зовнішньому запиті залишає рівно 1 актуальний рядок без втрати колонок!\n• Для MoM: Січ 100к (`LAG = 0`), Лют 125к (`LAG = 100к`, приріст `+25к`).",
+    "ua_context_note": "У MS SQL Server немає клаузи `QUALIFY` (як у Snowflake/BigQuery), тому `WHERE ROW_NUMBER() OVER (...) = 1` видасть помилку — завжди загортай віконну функцію в `CTE` (`WITH ranked AS (...) SELECT ... WHERE rn = 1`)!",
+    "code_snippet": "-- Дедуплікація довідника в Silver + приріст до попереднього місяця (SQLite & T-SQL)\nWITH ranked_clients AS (\n    SELECT *,\n           ROW_NUMBER() OVER (\n               PARTITION BY edrpou ORDER BY loaded_at DESC\n           ) AS rn\n    FROM bronze.clients\n)\nSELECT edrpou, manager_name\nFROM ranked_clients\nWHERE rn = 1;",
+    "code_language": "T-SQL",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ пише `WHERE ROW_NUMBER() OVER (...) = 1` напряму в MS SQL або забуває `PARTITION BY` у `LAG()`",
+      "mistake_description": "Агент часто змішує діалекти (`QUALIFY` у MS SQL) або пише `LAG(revenue) OVER (ORDER BY month)` без `PARTITION BY department`, через що січень Відділу Б порівнюється із груднем Відділу А!",
+      "red_flags": [
+        "Віконна функція використана прямо у `WHERE` або `QUALIFY` в MS SQL Server замість `CTE`",
+        "У `LAG()` / `LEAD()` пропущено `PARTITION BY` (перетікання даних між різними відділами чи SKU)",
+        "Для дедуплікації використано `RANK()` замість `ROW_NUMBER()` (однакові таймстемпи залишать 2 дублі з рангом 1!)"
+      ],
+      "verification_prompt": "Перевір віконні функції в цьому T-SQL: 1) переконайся, що фільтр по `ROW_NUMBER()` винесено в `CTE` (без `QUALIFY`); 2) перевір наявність `PARTITION BY` у `LAG()` і `ROW_NUMBER()`; 3) додай детермінований tiebreaker в `ORDER BY` для стабільної дедуплікації."
+    },
+    "free_recall": {
+      "question": "У чому різниця між `ROW_NUMBER`, `RANK` і `DENSE_RANK` на однакових значеннях, чому `WHERE ROW_NUMBER() ... = 1` падає в T-SQL, і яка головна пастка в `LAG()`?",
+      "ideal_answer": "На дублях: `ROW_NUMBER` дає `1,2,3` (завжди 1 переможець — для дедуплікації), `RANK` дає `1,1,3` (дірка), `DENSE_RANK` дає `1,1,2`. У T-SQL віконні функції виконуються в `SELECT` (після `WHERE`), тому потрібен `CTE`. Головна пастка `LAG()` — забути `PARTITION BY`, тоді перший місяць нового відділу порівняється з останнім місяцем попереднього.",
+      "key_points": [
+        "`ROW_NUMBER` (1,2,3) vs `RANK` (1,1,3) vs `DENSE_RANK` (1,1,2)",
+        "У T-SQL фільтрація по віконній функції тільки через зовнішній `CTE`",
+        "`PARTITION BY` обов'язковий у `LAG()`, щоб групи не змішувалися"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "grid_xray",
+      "title": "ROW_NUMBER vs RANK і пастка LAG",
+      "subtitle": "Два дублі 15.10 + порівняння між відділами",
+      "fatigue_default_step": 1,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "RANK без tiebreak ❌",
+          "caption": "Однакова дата дала `rank=1` двом рядкам — дубль клієнта лишився!",
+          "metric_badge": "2 рядки на 1 ЄДРПОУ!",
+          "metric_tone": "rose",
+          "columns": ["ЄДРПОУ", "Дата", "RANK"],
+          "rows": [
+            {"cells": ["00131564", "15.10", "1"], "tone": "rose", "tag": "ДУБЛЬ"},
+            {"cells": ["00131564", "15.10", "1"], "tone": "rose", "tag": "ДУБЛЬ"}
+          ],
+          "actors": [
+            {"id": "bronze", "kind": "table", "label": "Bronze 00131564", "value": "2 дублі 15.10", "x": 0.19, "y": 0.52, "tone": "amber"},
+            {"id": "rank", "kind": "alert", "label": "RANK() = 1", "value": "Обом дав #1!", "x": 0.51, "y": 0.52, "tone": "rose", "pulse": true},
+            {"id": "silver", "kind": "report", "label": "Silver Клієнти", "value": "2 рядки ❌", "x": 0.82, "y": 0.52, "tone": "rose", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "bronze", "to_id": "rank", "label": "Одна дата", "packet_text": "15.10", "tone": "amber", "style": "flow", "packet_count": 2},
+            {"from_id": "rank", "to_id": "silver", "label": "1 і 1", "packet_text": "ДУБЛЬ", "tone": "rose", "style": "blocked", "packet_count": 3}
+          ],
+          "callouts": [
+            {"text": "RANK() пропускає дублікати!", "x": 0.50, "y": 0.12, "tone": "rose"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "CTE ROW_NUMBER ✅",
+          "caption": "ROW_NUMBER + `WHERE rn = 1` гарантує рівно 1 рядок на клієнта.",
+          "metric_badge": "1 рядок (1:1 OK)",
+          "metric_tone": "emerald",
+          "columns": ["ЄДРПОУ", "Дата", "RN"],
+          "rows": [
+            {"cells": ["00131564", "15.10", "1"], "tone": "emerald", "tag": "ЗБЕРЕГТИ"},
+            {"cells": ["00131564", "15.10", "2"], "tone": "muted", "tag": "ВІДСІЯТИ"}
+          ],
+          "actors": [
+            {"id": "bronze", "kind": "table", "label": "Bronze 00131564", "value": "2 рядки", "x": 0.18, "y": 0.52, "tone": "sky"},
+            {"id": "cte", "kind": "filter", "label": "CTE ROW_NUMBER", "value": "rn = 1 vs 2", "x": 0.50, "y": 0.52, "tone": "emerald"},
+            {"id": "silver", "kind": "shield", "label": "Silver 1:1", "value": "1 рядок ✅", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "bronze", "to_id": "cte", "label": "PARTITION BY", "packet_text": "#1,#2", "tone": "sky", "style": "flow", "packet_count": 2},
+            {"from_id": "cte", "to_id": "silver", "label": "WHERE rn=1", "packet_text": "#1 OK", "tone": "emerald", "style": "flow", "packet_count": 2}
+          ],
+          "callouts": [
+            {"text": "CTE + ROW_NUMBER = ідеальний 1:1 ключ!", "x": 0.50, "y": 0.12, "tone": "emerald"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "bug_hunter",
+    "bug_hunter_challenge": {
+      "instruction": "Запит мав порахувати зміну виручки до попереднього місяця по кожному відділу окремо, але для січня Відділу Б підтягнув грудень Відділу А! Тапни на винуватий рядок:",
+      "lines": [
+        {"line_no": 1, "text": "SELECT dept, ym, rev_uah,", "is_bug": false},
+        {"line_no": 2, "text": "  LAG(rev_uah, 1, 0) OVER (ORDER BY ym) AS prev_rev", "is_bug": true},
+        {"line_no": 3, "text": "FROM gold.monthly_dept_sales", "is_bug": false},
+        {"line_no": 4, "text": "ORDER BY dept, ym;", "is_bug": false}
+      ],
+      "fix_explanation": "У рядку 2 пропущено `PARTITION BY dept`! Без нього `LAG()` тягне значення з сусіднього відділу. Правильно: `LAG(rev_uah, 1, 0) OVER (PARTITION BY dept ORDER BY ym)`."
+    },
+    "scenario_question": {
+      "prompt": "Тобі треба залишити рівно 1 останній запис на кожного клієнта в Silver-шарі, але у двох дублів збігається дата оновлення. Яку віконну функцію обрати в CTE?",
+      "options": [
+        {"id": "a", "text": "`ROW_NUMBER() OVER (PARTITION BY edrpou ORDER BY updated_at DESC, batch_id DESC)` і `WHERE rn = 1`", "is_correct": true, "feedback": "Ідеально! `ROW_NUMBER()` із tiebreaker гарантує рівно один рядок `rn = 1` на кожного клієнта."},
+        {"id": "b", "text": "`RANK() OVER (PARTITION BY edrpou ORDER BY updated_at DESC)` і `WHERE rnk = 1`", "is_correct": false, "feedback": "При однаковій даті `RANK()` видасть `1` обом дублям, і ти не прибереш дублікат!"},
+        {"id": "c", "text": "`DENSE_RANK()` без `PARTITION BY`", "is_correct": false, "feedback": "Без `PARTITION BY` ти взагалі залишиш 1 рядок на всю таблицю замість 1 на клієнта."}
+      ]
+    }
+  },
+  {
+    "id": "sql_025_window_rows_vs_range",
+    "title": "Тиха пастка `SUM() OVER`: чому дефолтний `RANGE` спотворює накопичувальний підсумок",
+    "module": "MS SQL",
+    "wave": 2,
+    "order_index": 25,
+    "fatigue_friendly": true,
+    "cognitive_load": 2,
+    "xp_reward": 40,
+    "prerequisites": ["sql_024_window_row_number_lag"],
+    "tags": ["SQL", "T-SQL", "Window Functions", "ROWS", "RANGE", "Running Total"],
+    "eli5": {
+      "analogy_title": "Черга на касу: рахувати по людях (ROWS) чи всіх в однакових куртках разом (RANGE)",
+      "story": "Уяви, що ти рахуєш накопичувальний підсумок продажів по днях. Якщо 2 жовтня пройшли ДВІ накладні (150к і 50к), то звичайний `SUM(сума) OVER (ORDER BY дата)` поводиться хитро: за замовчуванням SQL вмикає режим `RANGE`, який склеює всіх близнюків з однаковою датою в одну купу! Тому вже на ПЕРШІЙ накладній 2 жовтня він покаже підсумок одразу за обидві (300к замість 250к). Щоб рахувати чесно рядок за рядком — завжди явно пиши `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`!",
+      "one_rule": "Коли є `ORDER BY` у `OVER()`, SQL за замовчуванням використовує `RANGE` (склеює однакові дати!). Для точного й швидкого накопичувального підсумку завжди пиши `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`."
+    },
+    "tldr": "У T-SQL та SQLite віконний `SUM() OVER (ORDER BY date)` за замовчуванням застосовує фрейм `RANGE` (групує всі рядки з однаковою датою), через що кумулятивна сума «стрибає» на дублях дат і працює повільніше за `ROWS`.",
+    "plain_explanation": "За документацією Microsoft Learn для T-SQL (і стандарту SQL / SQLite), наявність `ORDER BY` без явного фрейму автоматично вмикає `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`. На відміну від `ROWS` (який рахує фізичні рядки і використовує швидке ковзне вікно в пам'яті), `RANGE` об'єднує всі peer-рядки з однаковим значенням `ORDER BY` — це спотворює потранзакційні накопичувальні суми, залишки каси та розрахунок порогів бонусів. У MS SQL `RANGE` також потребує додаткового спулінгу в tempdb на великих таблицях, тому явний `ROWS` дає і точність, і приріст швидкості.",
+    "numeric_example": "Транзакції Олени: `INV-1` (01.10: 100к), `INV-2` (02.10: 150к), `INV-3` (02.10: 50к), `INV-4` (03.10: 200к).\n• Дефолтний `SUM(net_uah) OVER (ORDER BY doc_date)` (`RANGE`): `INV-1` → 100к, `INV-2` → **300к** (стрибок!), `INV-3` → **300к**, `INV-4` → 500к.\n• Явний `SUM(net_uah) OVER (ORDER BY doc_date, invoice_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)`: `INV-1` → 100к, `INV-2` → **250к**, `INV-3` → **300к**, `INV-4` → 500к.",
+    "ua_context_note": "Цей самий синтаксис `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` ідентично працює і в MS SQL Server (T-SQL), і в локальній SQLite-пісочниці FinData Gym — можеш одразу перевірити на датасеті `daily_sales`!",
+    "code_snippet": "-- Правильний, швидкий і детермінований накопичувальний підсумок (T-SQL & SQLite)\nSELECT\n    invoice_id,\n    doc_date,\n    net_uah,\n    SUM(net_uah) OVER (\n        ORDER BY doc_date, invoice_id\n        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n    ) AS exact_running_total\nFROM silver.daily_sales;",
+    "code_language": "T-SQL",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ пише `SUM(x) OVER (ORDER BY doc_date)` без `ROWS BETWEEN` і без tiebreaker",
+      "mistake_description": "LLM майже завжди генерує скорочений запис без фрейму, залишаючи дефолтний `RANGE`. На унікальних датах тест проходить, а в проді на двох накладних одного дня залишок каси чи поріг премії стрибає.",
+      "red_flags": [
+        "У `SUM() OVER (ORDER BY doc_date)` немає явного `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`",
+        "В `ORDER BY` вікна стоїть неунікальна дата без tiebreaker (`invoice_id`)",
+        "Для `LAST_VALUE()` не вказано `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING` (інакше поверне поточний рядок!)"
+      ],
+      "verification_prompt": "Перевір усі кумулятивні `SUM() OVER` і ковзні середні у цьому SQL: додай детермінований tiebreaker (`doc_date, invoice_id`) і явно вкажи `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, щоб уникнути стрибків дефолтного `RANGE` на дубльованих датах."
+    },
+    "free_recall": {
+      "question": "Який віконний фрейм SQL вмикає за замовчуванням у `SUM(x) OVER (ORDER BY doc_date)`, до якої тихої помилки це призводить на двох чеках одного дня і як написати правильно?",
+      "ideal_answer": "За замовчуванням вмикається `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, який склеює всі рядки з однаковою датою — обидва чеки одного дня отримають однаковий завищений накопичувальний підсумок. Правильно: додати tiebreaker і явно написати `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.",
+      "key_points": [
+        "Дефолт при `ORDER BY` = `RANGE` (групує однакові значення, не рядки)",
+        "На дублях дат кумулятивна сума стрибає одразу на всю суму дня",
+        "Фікс: `ORDER BY doc_date, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "grid_xray",
+      "title": "Running Total: дефолт RANGE vs ROWS",
+      "subtitle": "2 накладні в один день 02.10 (150к і 50к)",
+      "fatigue_default_step": 1,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Дефолт RANGE ❌",
+          "caption": "RANGE зліпив обидві накладні 02.10 → INV-2 показав 300к замість 250к!",
+          "metric_badge": "Стрибок +50к на INV-2!",
+          "metric_tone": "rose",
+          "columns": ["Чек", "Дата", "Сума", "Разом"],
+          "rows": [
+            {"cells": ["INV-1", "01.10", "100к", "100к"], "tone": "muted", "tag": "OK"},
+            {"cells": ["INV-2", "02.10", "150к", "300к"], "tone": "rose", "tag": "СТРИБОК!"},
+            {"cells": ["INV-3", "02.10", "50к", "300к"], "tone": "amber", "tag": "ТАК САМО"}
+          ],
+          "actors": [
+            {"id": "inv2", "kind": "invoice", "label": "INV-2 (02.10)", "value": "150к", "x": 0.19, "y": 0.34, "tone": "sky"},
+            {"id": "inv3", "kind": "invoice", "label": "INV-3 (02.10)", "value": "50к", "x": 0.19, "y": 0.72, "tone": "amber"},
+            {"id": "rng", "kind": "alert", "label": "RANGE (Дефолт)", "value": "Зліпив 02.10!", "x": 0.51, "y": 0.52, "tone": "rose", "pulse": true},
+            {"id": "out", "kind": "report", "label": "INV-2 Підсумок", "value": "300к (+50к!)", "x": 0.82, "y": 0.52, "tone": "rose", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "inv2", "to_id": "rng", "label": "150к", "packet_text": "150к", "tone": "sky", "style": "flow", "packet_count": 2, "curved": -0.15},
+            {"from_id": "inv3", "to_id": "rng", "label": "Та ж дата!", "packet_text": "+50к", "tone": "amber", "style": "flow", "packet_count": 2, "curved": 0.15},
+            {"from_id": "rng", "to_id": "out", "label": "Стрибок!", "packet_text": "300к", "tone": "rose", "style": "blocked", "packet_count": 3}
+          ],
+          "callouts": [
+            {"text": "RANGE склеює однакові дати в один блок!", "x": 0.50, "y": 0.12, "tone": "rose"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "Явний ROWS ✅",
+          "caption": "ROWS рахує строго по фізичних рядках: 100к → 250к → 300к.",
+          "metric_badge": "Точно по рядках OK",
+          "metric_tone": "emerald",
+          "columns": ["Чек", "Дата", "Сума", "Разом"],
+          "rows": [
+            {"cells": ["INV-1", "01.10", "100к", "100к"], "tone": "muted", "tag": "OK"},
+            {"cells": ["INV-2", "02.10", "150к", "250к"], "tone": "emerald", "tag": "ТОЧНО"},
+            {"cells": ["INV-3", "02.10", "50к", "300к"], "tone": "emerald", "tag": "ТОЧНО"}
+          ],
+          "actors": [
+            {"id": "i1", "kind": "invoice", "label": "INV-1", "value": "100к", "x": 0.18, "y": 0.52, "tone": "sky"},
+            {"id": "i2", "kind": "filter", "label": "ROWS: INV-2", "value": "100+150=250к", "x": 0.50, "y": 0.52, "tone": "emerald"},
+            {"id": "i3", "kind": "shield", "label": "ROWS: INV-3", "value": "250+50=300к ✅", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "i1", "to_id": "i2", "label": "+150к", "packet_text": "250к", "tone": "emerald", "style": "flow", "packet_count": 2},
+            {"from_id": "i2", "to_id": "i3", "label": "+50к", "packet_text": "300к", "tone": "emerald", "style": "flow", "packet_count": 2}
+          ],
+          "callouts": [
+            {"text": "ROWS BETWEEN: строго рядок за рядком!", "x": 0.50, "y": 0.12, "tone": "emerald"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "bug_hunter",
+    "bug_hunter_challenge": {
+      "instruction": "Накопичувальний залишок каси в SQL стрибає на днях, коли було кілька платежів, і гальмує на великій таблиці. Тапни на рядок, де пропущено явний фрейм `ROWS`:",
+      "lines": [
+        {"line_no": 1, "text": "SELECT pay_id, pay_date, amount_uah,", "is_bug": false},
+        {"line_no": 2, "text": "  SUM(amount_uah) OVER (ORDER BY pay_date) AS running_cash", "is_bug": true},
+        {"line_no": 3, "text": "FROM silver.cash_movements", "is_bug": false},
+        {"line_no": 4, "text": "ORDER BY pay_date, pay_id;", "is_bug": false}
+      ],
+      "fix_explanation": "У рядку 2 без фрейму спрацьовує повільний дефолтний `RANGE`, склеюючи всі платежі однієї дати. Додай `ORDER BY pay_date, pay_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`."
+    },
+    "scenario_question": {
+      "prompt": "01.10 продано на 100к, а 02.10 пройшли два чеки: 150к (`INV-2`) і 50к (`INV-3`). Що поверне `SUM(net) OVER (ORDER BY doc_date)` для рядка `INV-2`?",
+      "options": [
+        {"id": "a", "text": "300 000 грн (бо дефолтний RANGE об'єднав обидва чеки за 02.10)", "is_correct": true, "feedback": "Точно! Саме тому для потранзакційних залишків завжди явно пиши `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`."},
+        {"id": "b", "text": "250 000 грн", "is_correct": false, "feedback": "250 000 грн повернеться лише з явним фреймом `ROWS` або з додаванням унікального `invoice_id` в `ORDER BY`."},
+        {"id": "c", "text": "150 000 грн", "is_correct": false, "feedback": "За наявності `ORDER BY` функція `SUM() OVER` рахує накопичувальний підсумок від початку, а не лише поточний рядок."}
+      ]
+    }
+  },
+  {
+    "id": "ua_fin_026_cvp_breakeven_mix",
+    "title": "Точка беззбитковості (CVP), Запас міцності та пастка зміни міксу товарів",
+    "module": "Фінанси та управлінський облік (UA)",
+    "wave": 2,
+    "order_index": 26,
+    "fatigue_friendly": true,
+    "cognitive_load": 2,
+    "xp_reward": 35,
+    "prerequisites": ["fin_005_margin_vs_markup"],
+    "tags": ["CVP", "Беззбитковість", "Постійні витрати", "Запас міцності"],
+    "eli5": {
+      "analogy_title": "Оренда кав'ярні та скільки чашок треба продати, щоб вийти в нуль",
+      "story": "Уяви, що оренда й зарплати кав'ярні коштують 64 000 грн на місяць — ти платиш їх навіть якщо продав 0 чашок (це постійні витрати). Кожна чашка дає 64 грн маржинального внеску (ціна мінус зерно й стаканчик). Отже, перші 1 000 чашок працюють ТІЛЬКИ на оренду — це точка беззбитковості! І лише 1 001-ша чашка кладе прибуток тобі в кишеню. А якщо гості раптом перейдуть із дорогого лате на дешевий еспресо (зміна міксу), тобі доведеться продати на 231 чашку більше, щоб просто вийти в нуль!",
+      "one_rule": "`BEP (шт) = Постійні витрати / Зважений маржинальний внесок на 1 шт`. Запас міцності (`MOS %`) показує, на скільки % можуть впасти продажі до початку збитків."
+    },
+    "tldr": "Точка беззбитковості показує обсяг, де маржинальний дохід дорівнює постійним витратам (`BEP = FC / WACM`). Для кількох товарів BEP діє лише за незмінного міксу продажів — зсув у дешевші SKU різко піднімає поріг виживання.",
+    "plain_explanation": "CVP-аналіз (Cost–Volume–Profit) розділяє витрати на змінні (ростуть пропорційно обсягу), постійні (оренда, базові оклади, амортизація) та умовно-постійні (східчасті, наприклад, найм 2-ї зміни або оренда другого складу). **Маржинальний внесок** (`CM = Ціна − Змінні витрати`) спершу покриває постійні витрати (`FC`), а залишок стає операційним прибутком. У багатопродуктовому бізнесі рахується зважений середній маржинальний внесок (`WACM = Σ(CM_i × Частка_i)`). **Запас фінансової міцності (`Margin of Safety`)** = `(Факт виручка − BEP виручка) / Факт виручка`.",
+    "numeric_example": "Постійні витрати (`FC`) = 640 000 грн/міс.\nАсортимент (мікс 60% / 40%): Товар А (ціна 1 000, змінні 600 → `CM = 400 грн`), Товар Б (ціна 2 000, змінні 1 000 → `CM = 1 000 грн`).\n• `WACM = 400×0.60 + 1 000×0.40 = 640 грн/шт`.\n• **BEP**: `640 000 / 640 = 1 000 шт` (600 А + 400 Б = **1 400 000 грн**).\n• Факт = `1 250 шт` (виручка 1 750 000 грн, прибуток +160 000 грн) → **Запас міцності** = `(1 750к − 1 400к) / 1 750к = 20,0%`.\n• Якщо мікс зміститься до 80% А / 20% Б: `WACM` падає до `520 грн` → BEP підскакує до **1 231 шт** (+231 шт до виживання!).",
+    "ua_context_note": "В українському обліку часта помилка — кидати 100% зарплати відділу продажів у постійні витрати: оклад є постійним, а бонус `% від виручки` і комісія еквайрингу/Нової Пошти — це змінні витрати, які треба віднімати при розрахунку `CM`!",
+    "code_snippet": "-- Багатопродуктовий CVP і Запас міцності (DAX)\nМарж_Внесок = [Виручка] - [Змінні_Витрати]\nКоеф_Марж_Внеску = DIVIDE([Марж_Внесок], [Виручка])\nBEP_Виручка = DIVIDE([Постійні_Витрати], [Коеф_Марж_Внеску])\nЗапас_Міцності_% = DIVIDE([Виручка] - [BEP_Виручка], [Виручка])",
+    "code_language": "DAX",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ ділить постійні витрати на просте середнє `CM` замість зваженого за міксом або забуває комісії в змінних витратах",
+      "mistake_description": "Агент часто рахує `(400 + 1000) / 2 = 700 грн` замість зважених `640 грн` (занижуючи точку беззбитковості) або прирівнює змінні витрати лише до закупівельної ціни товару, забуваючи бонуси менеджерів, доставку й еквайринг.",
+      "red_flags": [
+        "Для багатопродуктового BEP взято просте середнє `CM` замість зваженого за частками продажів",
+        "У змінних витратах не враховано % бонусу менеджерів, пакування, доставку чи комісію маркетплейсу",
+        "Для цільового прибутку ПІСЛЯ податку на прибуток (18%) не поділено цільовий прибуток на `(1 - 0.18)`"
+      ],
+      "verification_prompt": "Перевір CVP-модель: 1) переконайся, що у змінні витрати включено всі витрати, що ростуть із продажами (комісії, бонуси %, логістика); 2) для кількох продуктів використай зважений WACM або загальний коефіцієнт маржинального внеску; 3) порахуй Запас міцності (MOS %) і чутливість до зміни міксу."
+    },
+    "free_recall": {
+      "question": "Як порахувати точку беззбитковості у штуках і грошах для кількох товарів, що показує Запас міцності (`MOS %`) і чому зміна міксу продажів рухає BEP?",
+      "ideal_answer": "`BEP (шт) = FC / WACM` (де `WACM = Σ(CM_i × частка_i)`), `BEP (грн) = FC / Коефіцієнт маржинального внеску`. Запас міцності `(Виручка − BEP) / Виручка` показує допустиме падіння продажів до нуля прибутку. Зсув міксу в низькомаржинальні товари знижує WACM і піднімає BEP.",
+      "key_points": [
+        "`BEP (шт) = FC / WACM`, `BEP (грн) = FC / CM_ratio`",
+        "У змінні витрати входять не лише COGS, а й бонуси %, доставка, еквайринг",
+        "Зсув міксу в дешевші SKU зменшує WACM і підвищує BEP"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "ledger_split",
+      "title": "CVP: Покриття постійних витрат (640к)",
+      "subtitle": "Факт 1 250 шт (CM 800к) vs зсув міксу 80/20",
+      "fatigue_default_step": 0,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Мікс 60/40 (Запас 20%)",
+          "caption": "Марж. внесок 800к покрив 640к постійних і дав +160к прибутку.",
+          "metric_badge": "BEP: 1 000 шт · MOS 20%",
+          "metric_tone": "emerald",
+          "buckets": [
+            {"title": "Постійні (FC)", "amount": "640 тис.", "share": 0.8, "tone": "amber", "tag": "1 000 шт"},
+            {"title": "Прибуток (MOS)", "amount": "+160 тис.", "share": 0.2, "tone": "emerald", "tag": "+250 шт"}
+          ],
+          "actors": [
+            {"id": "sales", "kind": "money", "label": "Мікс 60/40", "value": "CM 800к (640₴/шт)", "x": 0.19, "y": 0.52, "tone": "sky"},
+            {"id": "fc", "kind": "company", "label": "Постійні (FC)", "value": "640к (1 000 шт)", "x": 0.79, "y": 0.30, "tone": "amber"},
+            {"id": "profit", "kind": "shield", "label": "Прибуток (MOS)", "value": "+160к (20%) ✅", "x": 0.79, "y": 0.74, "tone": "emerald", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "sales", "to_id": "fc", "label": "Покриття BEP", "packet_text": "640к", "tone": "amber", "style": "flow", "packet_count": 3, "curved": -0.15},
+            {"from_id": "sales", "to_id": "profit", "label": "Запас +250 шт", "packet_text": "+160к", "tone": "emerald", "style": "flow", "packet_count": 2, "curved": 0.15}
+          ],
+          "callouts": [
+            {"text": "WACM 640 грн → запас міцності 20%", "x": 0.50, "y": 0.10, "tone": "emerald"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "Мікс 80/20 (Загроза!)",
+          "caption": "Зсув у дешевший товар А обвалив WACM 640→520 грн → запас лише 19 шт!",
+          "metric_badge": "BEP: 1 231 шт · MOS 1,5%",
+          "metric_tone": "rose",
+          "buckets": [
+            {"title": "Постійні (FC)", "amount": "640 тис.", "share": 0.98, "tone": "rose", "tag": "1 231 шт!"},
+            {"title": "Прибуток", "amount": "+10 тис.", "share": 0.02, "tone": "amber", "tag": "Межа!"}
+          ],
+          "actors": [
+            {"id": "sales", "kind": "money", "label": "Мікс 80/20", "value": "WACM впав 520₴!", "x": 0.19, "y": 0.52, "tone": "amber"},
+            {"id": "fc", "kind": "alert", "label": "BEP підскочив!", "value": "1 231 шт (+231)", "x": 0.79, "y": 0.30, "tone": "rose", "pulse": true},
+            {"id": "profit", "kind": "report", "label": "Прибуток", "value": "+10к (Межа!)", "x": 0.79, "y": 0.74, "tone": "amber"}
+          ],
+          "edges": [
+            {"from_id": "sales", "to_id": "fc", "label": "98% на оренду!", "packet_text": "640к", "tone": "rose", "style": "blocked", "packet_count": 4, "curved": -0.15},
+            {"from_id": "sales", "to_id": "profit", "label": "19 шт запасу", "packet_text": "+10к", "tone": "amber", "style": "dashed", "packet_count": 1, "curved": 0.15}
+          ],
+          "callouts": [
+            {"text": "Дешевий мікс з'їв запас міцності!", "x": 0.50, "y": 0.10, "tone": "rose"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "scenario_choice",
+    "scenario_question": {
+      "prompt": "Постійні витрати = 640 000 грн/міс. Мікс: 60% Товару А (`CM = 400 грн`) і 40% Товару Б (`CM = 1 000 грн`). Якщо частка дешевшого Товару А зросте до 80%, що станеться з точкою беззбитковості?",
+      "options": [
+        {"id": "a", "text": "BEP зросте з 1 000 до ~1 231 шт, бо зважений маржинальний внесок впаде з 640 до 520 грн", "is_correct": true, "feedback": "Точний розрахунок: `400×0.8 + 1000×0.2 = 520 грн`, `640 000 / 520 = 1 230,8 шт`!"},
+        {"id": "b", "text": "BEP не зміниться, бо постійні витрати залишились 640 000 грн", "is_correct": false, "feedback": "Постійні витрати незмінні, але знаменник (WACM) просів через зміну міксу."},
+        {"id": "c", "text": "BEP зменшиться, бо дешевший товар легше продавати", "is_correct": false, "feedback": "Нижчий внесок із кожної штуки вимагає продавати БІЛЬШЕ штук, щоб покрити ту саму оренду."}
+      ]
+    }
+  },
+  {
+    "id": "ua_fin_027_balance_osv_1c_audit",
+    "title": "Баланс (`Активи = Пасиви`) та ОСВ в 1С/BAS: як за 3 хвилини спіймати баги обліку",
+    "module": "Фінанси та управлінський облік (UA)",
+    "wave": 2,
+    "order_index": 27,
+    "fatigue_friendly": true,
+    "cognitive_load": 2,
+    "xp_reward": 35,
+    "prerequisites": ["fin_001_profit_vs_cash", "ua_fin_001_vat_first_event"],
+    "tags": ["Баланс", "ОСВ", "1С/BAS", "НП(С)БО 1", "Україна"],
+    "eli5": {
+      "analogy_title": "Терези, де все має зійтися, і «червоні тривожні лампочки» в 1С",
+      "story": "Баланс (НП(С)БО 1) — це аптекарські терези: ліворуч лежить усе, чим володіє бізнес (гроші, склад, борги клієнтів — Активи), праворуч — звідки воно взялося (свій капітал + чужі борги — Пасиви). Вони ЗАВЖДИ рівні. Але навіть коли терези зійшлися, у 1С є рентген — Оборотно-сальдова відомість (ОСВ). Якщо клієнт дав передоплату на «Договір 1» (рах. 681), а менеджер відвантажив на «Договір 2» (рах. 361) — в ОСВ одночасно висить і твій борг клієнту, і борг клієнта тобі! А «червоне сальдо» на складі (рах. 281) означає, що ти продав повітря — товар, якого не було на приході.",
+      "one_rule": "Перед тим як тягнути цифри 1С/BAS у Power BI, пробіжи очима ОСВ: 1) `Активи = Капітал + Зобов'язання`; 2) нуль «червоного сальдо» на активних рахунках (281, 311); 3) рахунки 79 і 91 закриті в нуль; 4) немає розірваних авансів 361↔681 по одному клієнту."
+    },
+    "tldr": "Рівність Балансу (НП(С)БО 1) не гарантує відсутності помилок. Головний детектор багів у 1С/BAS — Оборотно-сальдова відомість (ОСВ): червоне сальдо, незакриті рахунки 79/91/6432 і розірвані аванси на 361/681 по різних договорах.",
+    "plain_explanation": "За НП(С)БО 1 Баланс відображає `Активи = Власний капітал + Зобов'язання` на звітну дату. Проте найчастіші українські помилки в BAS не ламають саму рівність, а роздувають обидві сторони або спотворюють P&L: (1) **Розірваний аванс 361/681** (або 371/631): оплата пройшла по одному договору (Кт 681), а відвантаження по іншому (Дт 361) — Баланс роздутий з обох боків на 500к, а дебіторка фейкова; (2) **Червоне (від'ємне) сальдо** на рах. 281/26/311 через порушення хронології проведення документів (потрібне групове перепроведення); (3) **Незакритий рахунок 79** (фінрезультат не перенесено на 441), **рах. 91** або **рах. 6432** (незакриті податкові зобов'язання з ПДВ).",
+    "numeric_example": "Клієнт ТОВ «Обрій» 10 жовтня сплатив аванс 500 000 грн на «Договір №1» (Кт 681 = 500к). 15 жовтня менеджер відвантажив товар на 500 000 грн, але випадково обрав «Основний договір» (Дт 361 = 500к).\n• У Балансі: Активи (+500к дебіторки) = Пасиви (+500к авансів) — терези ЗІЙШЛИСЯ!\n• У Power BI по дебіторці: клієнт «винен» нам 500 000 грн, хоча насправді його борг = **0 грн**! Тільки звірка ОСВ по 361 і 681 в розрізі контрагентів ловить цей баг.",
+    "ua_context_note": "Коли будуєш управлінський Баланс в Excel чи Power BI вручну — якщо `Активи − Пасиви ≠ 0`, у 90% випадків забули перенести чистий прибуток поточного місяця з P&L у рядок «Нерозподілений прибуток» (рахунок 44)!",
+    "code_snippet": "-- SQL-детектор розірваних авансів 361 vs 681 по одному клієнту\nSELECT\n    edrpou,\n    SUM(CASE WHEN account = '361' THEN debit_bal ELSE 0 END) AS ar_361,\n    SUM(CASE WHEN account = '681' THEN credit_bal ELSE 0 END) AS adv_681\nFROM silver.osv_balances\nGROUP BY edrpou\nHAVING SUM(CASE WHEN account = '361' THEN debit_bal ELSE 0 END) > 0\n   AND SUM(CASE WHEN account = '681' THEN credit_bal ELSE 0 END) > 0;",
+    "code_language": "T-SQL",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ будує звіт по дебіторці лише з рахунку 361 без перевірки 681 або робить Баланс без звірки 79→44",
+      "mistake_description": "Агент тягне дебіторку з одного рахунку 361 і не знає про українську зв'язку договорів 361/681 та 371/631 у BAS, через що оплачені клієнти потрапляють у список прострочених боржників.",
+      "red_flags": [
+        "У звіті дебіторки є клієнти, у яких одночасно висять залишки на Дт 361 і Кт 681",
+        "У вивантаженні ОСВ з 1С на кінець місяця є залишок на рахунках 79, 91 або 6432",
+        "На активних рахунках запасів (281) або грошей (311) світиться від'ємне («червоне») сальдо"
+      ],
+      "verification_prompt": "Напиши SQL-чекліст аудиту ОСВ з 1С/BAS перед завантаженням у Gold-вітрину: 1) перевір рівність Дт = Кт (Активи = Пасиви); 2) знайди клієнтів з одночасними залишками на 361 і 681 (та постачальників на 371 і 631); 3) перевір відсутність червоного сальдо на 281/311 і нульові залишки на 79/91."
+    },
+    "free_recall": {
+      "question": "Як баг із розірваним авансом (361 vs 681) у 1С/BAS обманює перевірку `Активи = Пасиви`, і які 4 головні «червоні прапорці» ти перевіряєш в ОСВ перед закриттям місяця?",
+      "ideal_answer": "Оплата по одному договору (Кт 681) і відвантаження по іншому (Дт 361) одночасно роздувають і Активи, і Пасиви на 500к — Баланс сходиться, але дебіторка фейкова. 4 прапорці ОСВ: 1) Дт=Кт; 2) нуль червоного сальдо (281, 311); 3) закриті в нуль 79, 91, 6432; 4) відсутність одночасних залишків 361+681 (і 371+631) по одному контрагенту.",
+      "key_points": [
+        "Розірваний аванс (різні договори 361 і 681) роздуває обидві сторони Балансу без розбалансу",
+        "Червоне сальдо на 281/311 = порушена хронологія або списання без приходу",
+        "Рахунки 79 (фінрезультат), 91 (ЗВВ) та 6432 мають закриватися в нуль на кінець періоду"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "ledger_split",
+      "title": "Пастка ОСВ 1С: розірваний аванс 361↔681",
+      "subtitle": "Баланс сходиться, але дебіторка завищена на +500к",
+      "fatigue_default_step": 0,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Різні договори ❌",
+          "caption": "Дт 361 (+500к) і Кт 681 (+500к) роздули Баланс з обох боків!",
+          "metric_badge": "Фейковий борг +500к!",
+          "metric_tone": "rose",
+          "buckets": [
+            {"title": "Активи (Дт 361)", "amount": "+500 тис.", "share": 0.5, "tone": "rose", "tag": "Дог. №2"},
+            {"title": "Пасиви (Кт 681)", "amount": "+500 тис.", "share": 0.5, "tone": "amber", "tag": "Дог. №1"}
+          ],
+          "actors": [
+            {"id": "client", "kind": "client", "label": "ТОВ «Обрій»", "value": "Аванс + Товар", "x": 0.19, "y": 0.52, "tone": "sky"},
+            {"id": "ar", "kind": "alert", "label": "Дт 361 (Дог. №2)", "value": "+500к Борг!", "x": 0.79, "y": 0.28, "tone": "rose", "pulse": true},
+            {"id": "adv", "kind": "bank", "label": "Кт 681 (Дог. №1)", "value": "+500к Аванс", "x": 0.79, "y": 0.74, "tone": "amber", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "client", "to_id": "ar", "label": "Відвантаження", "packet_text": "Дт 361", "tone": "rose", "style": "blocked", "packet_count": 2, "curved": -0.15},
+            {"from_id": "client", "to_id": "adv", "label": "Оплата", "packet_text": "Кт 681", "tone": "amber", "style": "flow", "packet_count": 2, "curved": 0.15}
+          ],
+          "callouts": [
+            {"text": "Терези зійшлись, але дебіторка фейкова!", "x": 0.50, "y": 0.10, "tone": "rose"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "Залік авансу ✅",
+          "caption": "Вирівняли договір у BAS → 361 і 681 схлопнулись у чесний 0 грн.",
+          "metric_badge": "Борг клієнта: 0 грн",
+          "metric_tone": "emerald",
+          "buckets": [
+            {"title": "Дт 361 (Згорнуто)", "amount": "0 грн", "share": 0.0, "tone": "muted", "tag": "Закрито"},
+            {"title": "Чистий Баланс", "amount": "Точно", "share": 1.0, "tone": "emerald", "tag": "ОСВ OK"}
+          ],
+          "actors": [
+            {"id": "client", "kind": "client", "label": "ТОВ «Обрій»", "value": "Один договір №1", "x": 0.19, "y": 0.52, "tone": "sky"},
+            {"id": "match", "kind": "filter", "label": "Залік 681→361", "value": "500к − 500к", "x": 0.51, "y": 0.52, "tone": "emerald"},
+            {"id": "ok", "kind": "shield", "label": "ОСВ Чисто", "value": "Борг 0 грн ✅", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "client", "to_id": "match", "label": "Дог. №1", "packet_text": "500к", "tone": "sky", "style": "flow", "packet_count": 2},
+            {"from_id": "match", "to_id": "ok", "label": "Схлопнуто", "packet_text": "0 грн", "tone": "emerald", "style": "flow", "packet_count": 2}
+          ],
+          "callouts": [
+            {"text": "SQL-перевірка 361 ∩ 681 ловить баг миттєво!", "x": 0.50, "y": 0.10, "tone": "emerald"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "scenario_choice",
+    "scenario_question": {
+      "prompt": "У звіті Power BI по дебіторці з BAS клієнт «Обрій» винен 500 000 грн, хоча менеджер клянеться, що клієнт оплатив 100% наперед. Баланс при цьому сходиться. Що ти знайдеш в ОСВ?",
+      "options": [
+        {"id": "a", "text": "По клієнту одночасно висить Дт 361 (500к) і Кт 681 (500к) через різні договори в документах", "is_correct": true, "feedback": "Класика BAS! Незарахований аванс на іншому договорі роздуває і Активи, і Пасиви, не ламаючи Баланс."},
+        {"id": "b", "text": "Бухгалтер забув закрити рахунок 91", "is_correct": false, "feedback": "Незакритий рахунок 91 спотворює собівартість, а не розрахунки з покупцями."},
+        {"id": "c", "text": "Зміщення дат `_YearOffset` у MS SQL", "is_correct": false, "feedback": "`_YearOffset` зсуває дати на 2000 років, а не створює подвійний борг за тим самим клієнтом."}
+      ]
+    }
+  },
+  {
+    "id": "ua_fin_028_unit_econ_ltv_cac_romi",
+    "title": "Юніт-економіка (`LTV / CAC / ROMI`): чому `ROAS 300%` може бути збитковим",
+    "module": "Фінанси та управлінський облік (UA)",
+    "wave": 2,
+    "order_index": 28,
+    "fatigue_friendly": true,
+    "cognitive_load": 1,
+    "xp_reward": 35,
+    "prerequisites": ["fin_005_margin_vs_markup", "ua_fin_026_cvp_breakeven_mix"],
+    "tags": ["Юніт-економіка", "LTV", "CAC", "ROMI", "ROAS"],
+    "eli5": {
+      "analogy_title": "Реклама, яка принесла 300 грн виручки, але спалила 10 грн із кишені",
+      "story": "Маркетолог радісно біжить до власника: «Я вклав 100 000 грн у рекламу, і ми наторгували на 300 000 грн! ROAS 300%, ROMI +200% — давай ще мільйон!». Але ти береш калькулятор і згадуєш про собівартість: із кожної гривні продажів 70% пішло постачальнику за товар, і в нас залишилося лише 30% маржі (90 000 грн). Ти витратив 100 000 грн на рекламу, щоб заробити 90 000 грн прибутку — тобто справжній ROMI становить МІНУС 10%!",
+      "one_rule": "Виручка — це НЕ прибуток! І `LTV`, і `ROMI`, і `CAC Payback` рахуються ВИКЛЮЧНО від Валового прибутку (Виручка × Валова маржа %), а в `CAC` входять не лише кліки, а й зарплати маркетингу й продажів."
+    },
+    "tldr": "Рахувати LTV та ROMI від виручки замість валового прибутку — фатальна помилка, яка завищує окупність у 2–4 рази. При маржі 30% реклама з ROAS 300% дає справжній ROMI −10% (збиток).",
+    "plain_explanation": "Юніт-економіка перевіряє, чи заробляє бізнес на кожному новому клієнті до масштабування витрат. Базові формули: (1) **LTV (Gross-Margin Adjusted)** = `Середній чек × Частота × Життєвий цикл × Валова маржа %` (у SaaS: `(ARPU × Маржа %) / Churn`); (2) **CAC** = `(Реклама + Зарплати маркетингу і продажів + Сервіси) / Нові клієнти`; (3) **LTV / CAC**: здоровий орієнтир `≥ 3:1` (нижче 1:1 — прямий збиток); (4) **CAC Payback (міс.)** = `CAC / Місячний валовий прибуток із клієнта` (навіть хороший `LTV/CAC = 4` небезпечний, якщо Payback тягнеться 24+ місяці й створює касовий розрив); (5) **ROMI** = `(Валовий прибуток від реклами − Витрати на рекламу) / Витрати на рекламу`.",
+    "numeric_example": "Інтернет-магазин (валова маржа = 30%).\n• Кейс 1 (LTV/CAC): Клієнт купує 6 разів/рік по 2 000 грн = 12 000 грн виручки. Повний `CAC = 1 800 грн`.\n  – Наївний `LTV від виручки`: `12 000 / 1 800 = 6.7×` (виглядає супер!).\n  – Чесний `LTV від маржі`: `12 000 × 30% = 3 600 грн` → `LTV/CAC = 2.0×` (нижче норми `3×`!), `Payback = 1 800 / (3 600 / 12) = 6,0 міс.`.\n• Кейс 2 (ROMI): Витрати на рекламу = 100 000 грн, Виручка = 300 000 грн (`ROAS = 300%`). Валовий прибуток = `300к × 30% = 90 000 грн` → **Чесний ROMI = `(90к − 100к) / 100к = −10%`** (збиток −10 000 грн!).",
+    "ua_context_note": "Ще одна типова пастка агенцій — рахувати «змішаний CAC» (Blended CAC), підмішуючи безкоштовних органічних клієнтів до платної реклами, що ховає збитковість конкретного рекламного каналу.",
+    "code_snippet": "-- Чесні метрики юніт-економіки у DAX (на базі Валової маржі!)\nLTV_Чесний = [Сер_Чек] * [Замовлень_За_Життя] * [Валова_Маржа_%]\nROMI_% = DIVIDE(([Виручка_Реклами] * [Валова_Маржа_%]) - [Бюджет_Реклами], [Бюджет_Реклами])\nCAC_Payback_Міс = DIVIDE([CAC], [Міс_Виручка_Клієнта] * [Валова_Маржа_%])",
+    "code_language": "DAX",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ рахує `LTV = ARPU / Churn` і `ROMI = (Revenue - Spend) / Spend` без множення на Валову маржу",
+      "mistake_description": "Понад половина шаблонних формул LLM бере повну виручку замість валового прибутку і забуває додати зарплати сейлзів/маркетологів у `CAC` (плутаючи `CAC` із рекламним `CPA`).",
+      "red_flags": [
+        "У формулах `LTV`, `ROMI` або `CAC Payback` відсутній множник `Gross Margin %`",
+        "У `CAC` включено лише рекламний бюджет без зарплат відділу продажів, маркетингу та комісій агенцій",
+        "У звіті наведено `LTV/CAC` без `CAC Payback Period` (ризик касового розриву)"
+      ],
+      "verification_prompt": "Перевір цю модель юніт-економіки: 1) переведи `LTV`, `ROMI` та `CAC Payback` на базу Валового прибутку (помнож виручку на Gross Margin %); 2) переконайся, що `CAC` включає всі витрати на залучення (не лише рекламні кліки); 3) відокрем платні канали від органіки."
+    },
+    "free_recall": {
+      "question": "Чому при маржі 30% реклама з `ROAS 300%` є збитковою, як правильно рахувати `LTV`, `ROMI` та `CAC Payback`, і чим `CAC` відрізняється від `CPA`?",
+      "ideal_answer": "При маржі 30% виручка 300к дає лише 90к валового прибутку проти 100к витрат → `ROMI = −10%`. `LTV`, `ROMI` та `CAC Payback` завжди множаться на Валову маржу %. `CPA` — лише ціна кліків реклами, а `CAC` включає також зарплати маркетингу/продажів та інструменти.",
+      "key_points": [
+        "Завжди множити виручку на Gross Margin % у LTV, ROMI та CAC Payback",
+        "`ROMI = (Виручка × Маржа − Бюджет) / Бюджет` (ROAS 300% при 30% маржі = збиток!)",
+        "`CAC` = усі витрати маркетингу й продажів (на відміну від рекламного `CPA`)"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "bar_delta",
+      "title": "Пастка ROMI: Виручка vs Валовий прибуток",
+      "subtitle": "Реклама 100к → Виручка 300к (ROAS 300%), Маржа 30%",
+      "fatigue_default_step": 0,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Фейк vs Чесний ROMI",
+          "caption": "Маркетолог бачить +200% від виручки, але 70% пішло на собівартість → збиток -10%!",
+          "metric_badge": "Реальний ROMI: −10% ❌",
+          "metric_tone": "rose",
+          "bars": [
+            {"label": "Виручка", "value": 300000, "max_value": 320000, "display": "300 000 грн (Фейк ROMI +200%)", "tone": "amber", "delta_tag": "Ігнор COGS"},
+            {"label": "Бюджет", "value": 100000, "max_value": 320000, "display": "100 000 грн (Реклама)", "tone": "sky", "delta_tag": "Витрата"},
+            {"label": "Вал. приб.", "value": 90000, "max_value": 320000, "display": "90 000 грн (Чесний ROMI -10%)", "tone": "rose", "delta_tag": "-10к збиток"}
+          ],
+          "actors": [
+            {"id": "ads", "kind": "money", "label": "Реклама 100к", "value": "Виручка 300к", "x": 0.18, "y": 0.52, "tone": "sky"},
+            {"id": "cogs", "kind": "truck", "label": "COGS (70%)", "value": "−210к постач.", "x": 0.78, "y": 0.28, "tone": "amber"},
+            {"id": "romi", "kind": "alert", "label": "Валовий 90к", "value": "ROMI −10% ❌", "x": 0.78, "y": 0.74, "tone": "rose", "pulse": true, "badge": "−10к збиток"}
+          ],
+          "edges": [
+            {"from_id": "ads", "to_id": "cogs", "label": "70% собівартість", "packet_text": "−210к", "tone": "amber", "style": "flow", "packet_count": 3, "curved": -0.15},
+            {"from_id": "ads", "to_id": "romi", "label": "30% маржа (90к)", "packet_text": "−10%", "tone": "rose", "style": "blocked", "packet_count": 2, "curved": 0.15}
+          ],
+          "callouts": [
+            {"text": "ROAS 300% при маржі 30% = ЗБИТОК!", "x": 0.50, "y": 0.10, "tone": "rose"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "Фікс: Масштабування ×3",
+          "caption": "Для беззбиткового ROMI ≥ 0% потрібен ROAS > 333%, а для +50% ROMI → чек ×1.5 або маржа 45%.",
+          "metric_badge": "Цільовий ROMI: +50% ✅",
+          "metric_tone": "emerald",
+          "bars": [
+            {"label": "Виручка", "value": 333333, "max_value": 360000, "display": "333к (Маржа 45% = 150к)", "tone": "sky", "delta_tag": "Якісний мікс"},
+            {"label": "Бюджет", "value": 100000, "max_value": 360000, "display": "100 000 грн (CAC/Рекл.)", "tone": "amber", "delta_tag": "Витрата"},
+            {"label": "Вал. приб.", "value": 150000, "max_value": 360000, "display": "150 000 грн (ROMI +50%)", "tone": "emerald", "delta_tag": "+50к чистих"}
+          ],
+          "actors": [
+            {"id": "ads", "kind": "money", "label": "Бюджет 100к", "value": "Висока маржа 45%", "x": 0.18, "y": 0.52, "tone": "sky"},
+            {"id": "gm", "kind": "warehouse", "label": "Вал. приб.", "value": "150 000 грн", "x": 0.51, "y": 0.52, "tone": "emerald"},
+            {"id": "romi", "kind": "shield", "label": "Чесний ROMI", "value": "+50% (+50к) ✅", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "ads", "to_id": "gm", "label": "× Gross Margin", "packet_text": "150к", "tone": "emerald", "style": "flow", "packet_count": 2},
+            {"from_id": "gm", "to_id": "romi", "label": "(150−100)/100", "packet_text": "+50%", "tone": "emerald", "style": "flow", "packet_count": 3}
+          ],
+          "callouts": [
+            {"text": "LTV і ROMI рахуй ТІЛЬКИ від Валового прибутку!", "x": 0.50, "y": 0.10, "tone": "emerald"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "bug_hunter",
+    "bug_hunter_challenge": {
+      "instruction": "Дашборд маркетингу показує шалений `ROMI +200%` для кампанії, яка насправді приносить компанії збиток (маржа товарів 30%). Тапни на хибний рядок DAX:",
+      "lines": [
+        {"line_no": 1, "text": "ROMI_% =", "is_bug": false},
+        {"line_no": 2, "text": "VAR Spend = [Бюджет_Реклами]", "is_bug": false},
+        {"line_no": 3, "text": "VAR ReturnBase = [Виручка_Реклами] -- без маржі!", "is_bug": true},
+        {"line_no": 4, "text": "RETURN DIVIDE(ReturnBase - Spend, Spend, 0)", "is_bug": false}
+      ],
+      "fix_explanation": "У рядку 3 взято сиру виручку без вирахування собівартості! Правильно: `VAR ReturnBase = [Виручка_Реклами] * [Валова_Маржа_%]`."
+    },
+    "scenario_question": {
+      "prompt": "Компанія з валовою маржею 30% витратила 100 000 грн на рекламу й отримала 300 000 грн виручки. Який реальний ROMI кампанії?",
+      "options": [
+        {"id": "a", "text": "−10% (збиток −10 000 грн, бо валовий прибуток лише 90 000 грн)", "is_correct": true, "feedback": "Точно! `(300 000 × 0.30 − 100 000) / 100 000 = −10%`. Красивий ROAS 300% тут маскує збиток!"},
+        {"id": "b", "text": "+200% (бо 300 000 − 100 000 = 200 000)", "is_correct": false, "feedback": "Ти забув про 210 000 грн собівартості товару (70%) — це гроші постачальнику, а не прибуток."},
+        {"id": "c", "text": "+300%", "is_correct": false, "feedback": "300% — це ROAS (виручка / реклама), який не враховує собівартість."}
+      ]
+    }
+  },
+  {
+    "id": "ua_fin_029_overhead_91_npbo16",
+    "title": "Загальновиробничі витрати (рах. 91, НП(С)БО 16): пастка нормальної потужності",
+    "module": "Фінанси та управлінський облік (UA)",
+    "wave": 2,
+    "order_index": 29,
+    "fatigue_friendly": false,
+    "cognitive_load": 3,
+    "xp_reward": 40,
+    "prerequisites": ["ua_fin_004_fifo_vs_avg", "ua_fin_026_cvp_breakeven_mix"],
+    "tags": ["НП(С)БО 16", "Рахунок 91", "Собівартість", "Накладні витрати", "Україна"],
+    "eli5": {
+      "analogy_title": "Оренда цеху під час простою: чому не можна ховати збитки на складі",
+      "story": "Уяви цех, який зазвичай робить 1 000 деталей на місяць, а оренда цеху коштує 400 000 грн (по 400 грн на деталь). Цього місяця світло часто вимикали, і цех зробив лише 750 деталей. Якщо засунути ВСІ 400 000 грн оренди в собівартість цих 750 деталей і покласти їх на склад — на папері здасться, що ми нічого не втратили від простою, просто деталі на складі раптом «подорожчали»! Український стандарт НП(С)БО 16 забороняє ховати простій на складі: у деталі йде лише 750 × 400 = 300 000 грн (рах. 23), а 100 000 грн простою летять прямо у витрати місяця (рах. 901)!",
+      "one_rule": "За п. 16 НП(С)БО 16 постійні загальновиробничі витрати (рах. 91) при недозавантаженні цеху діляться на розподілені (Дт 23 — у виробництво) і нерозподілені (Дт 901 — одразу в P&L). На кінець місяця рахунок 91 завжди = 0!"
+    },
+    "tldr": "За НП(С)БО 16 (п. 16), коли фактична потужність нижча за нормальну, у виробничу собівартість (Дт 23) йде лише частина постійних ЗВВ (рах. 91), а решта (нерозподілені) списується прямо на собівартість реалізації (Дт 901). Неправильна база розподілу ще й викривляє прибутковість продуктів.",
+    "plain_explanation": "Загальновиробничі витрати (оренда цеху, амортизація станків, зарплата майстрів) акумулюються на рахунку 91 і діляться на змінні та постійні. Змінні завжди на 100% йдуть у Дт 23. Постійні розподіляються за **нормальною потужністю** (Додаток 1 до НП(С)БО 16): якщо фактичний обсяг менший за нормальний, сума понад нормативну ставку стає **нерозподіленими постійними ЗВВ (Дт 901 Кт 91)** і одразу б'є по P&L періоду, щоб підприємство не «паркувало» збитки простою в активах складу (рах. 26). Друга пастка — база розподілу: розподіл логістики чи цехових витрат пропорційно виручці штучно робить дорогий перепродаж збитковим, а важкий дешевий товар — суперприбутковим.",
+    "numeric_example": "Нормальна потужність = 1 000 машино-годин. Постійні ЗВВ (рах. 91) = 400 000 грн → нормативна ставка = **400 грн/год**.\nФактичне завантаження місяця = 750 машино-годин (75% потужності). Фактичні постійні ЗВВ = 400 000 грн.\n• Розподілені постійні ЗВВ (Дт 23 Кт 91) = `750 × 400 = 300 000 грн`.\n• Нерозподілені постійні ЗВВ (Дт 901 Кт 91) = `400 000 − 300 000 = 100 000 грн` (одразу у витрати P&L!).\n• Залишок по рахунку 91 на кінець місяця = **0 грн**.\n• Якщо ж ШІ засуне всі 400к у Дт 23 і товар лишиться на складі (рах. 26), прибуток у P&L буде штучно завищений на +100 000 грн!",
+    "ua_context_note": "Для України у 2024–2026 рр. (відключення світла, простої цехів) п. 16 НП(С)БО 16 критично важливий: саме нерозподілені ЗВВ (Дт 901) чесно показують власнику ціну простою виробничих потужностей.",
+    "code_snippet": "-- Розподіл постійних ЗВВ (рах. 91) за нормальною потужністю (НП(С)БО 16)\nSELECT\n    actual_hours,\n    normal_hours,\n    fixed_91_uah,\n    CASE WHEN actual_hours >= normal_hours THEN fixed_91_uah\n         ELSE ROUND(fixed_91_uah * (actual_hours * 1.0 / normal_hours), 2)\n    END AS dt23_allocated_uah,\n    CASE WHEN actual_hours >= normal_hours THEN 0\n         ELSE ROUND(fixed_91_uah * (1.0 - actual_hours * 1.0 / normal_hours), 2)\n    END AS dt901_unallocated_uah\nFROM silver.production_overhead;",
+    "code_language": "T-SQL",
+    "ai_agent_audit": {
+      "mistake_title": "ШІ на 100% розкидає рахунок 91 по вироблених штуках незалежно від простою цеху або ділить логістику по виручці",
+      "mistake_description": "Агент просто ділить `400 000 / 750 = 533,33 грн` і кладе 100% оренди цеху в залишки складу (26 рахунок), порушуючи п. 16 НП(С)БО 16 і завищуючи поточний прибуток у P&L.",
+      "red_flags": [
+        "У розрахунку собівартості постійні ЗВВ поділено на фактичний обсяг при недозавантаженні цеху (без перевірки нормальної потужності)",
+        "У кінці місяця на рахунку 91 залишилось ненульове сальдо",
+        "Складські/логістичні витрати розкидані пропорційно виручці замість фізичного драйвера (об'єм м³, вага кг, палето-місця)"
+      ],
+      "verification_prompt": "Перевір розподіл загальновиробничих витрат (рах. 91) за п. 16 НП(С)БО 16: 1) при `actual < normal_capacity` виділи нерозподілену частину на Дт 901; 2) перевір, щоб сума розподілених не перевищувала факт і рахунок 91 закривався в 0; 3) перевір адекватність бази розподілу накладних витрат."
+    },
+    "free_recall": {
+      "question": "Як за п. 16 НП(С)БО 16 розподіляються постійні загальновиробничі витрати (рах. 91), якщо цех відпрацював на 75% нормальної потужності, куди йдуть решта 25% і яким має бути залишок на рахунку 91?",
+      "ideal_answer": "75% йдуть у виробничу собівартість (Дт 23 Кт 91), а 25% — це нерозподілені постійні ЗВВ, які списуються одразу на собівартість реалізації поточного періоду (Дт 901 Кт 91), щоб не «паркувати» збиток простою на складі. Залишок на рах. 91 на кінець місяця завжди = 0.",
+      "key_points": [
+        "При недозавантаженні: нормативна частина → Дт 23, простій → Дт 901 (витрати періоду)",
+        "Сума розподілених не може перевищувати фактичні витрати",
+        "Рахунок 91 на кінець місяця завжди закривається в нуль"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "ledger_split",
+      "title": "Рахунок 91 (НП(С)БО 16): 75% потужності",
+      "subtitle": "Постійні ЗВВ 400к при 750 із 1 000 год",
+      "fatigue_default_step": 1,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Все на склад (23) ❌",
+          "caption": "100к простою сховали у залишках складу (26) → P&L завищено на +100к!",
+          "metric_badge": "Прихований простій +100к",
+          "metric_tone": "rose",
+          "buckets": [
+            {"title": "У товар (Дт 23)", "amount": "400 тис.", "share": 1.0, "tone": "rose", "tag": "Порушення!"},
+            {"title": "У P&L (Дт 901)", "amount": "0 грн", "share": 0.0, "tone": "muted", "tag": "Забуто"}
+          ],
+          "actors": [
+            {"id": "acc91", "kind": "company", "label": "Рах. 91 (75%)", "value": "400к ЗВВ", "x": 0.19, "y": 0.52, "tone": "amber"},
+            {"id": "stock", "kind": "alert", "label": "Склад (23→26)", "value": "400к (+100к!)", "x": 0.79, "y": 0.30, "tone": "rose", "pulse": true},
+            {"id": "pnl", "kind": "report", "label": "P&L (Дт 901)", "value": "0 грн (Фейк)", "x": 0.79, "y": 0.74, "tone": "muted", "crossed_out": true}
+          ],
+          "edges": [
+            {"from_id": "acc91", "to_id": "stock", "label": "Сховали простій!", "packet_text": "400к", "tone": "rose", "style": "blocked", "packet_count": 3, "curved": -0.15},
+            {"from_id": "acc91", "to_id": "pnl", "label": "Забуто", "packet_text": "0", "tone": "muted", "style": "dashed", "packet_count": 1, "curved": 0.15}
+          ],
+          "callouts": [
+            {"text": "Простій не можна паркувати на складі!", "x": 0.50, "y": 0.10, "tone": "rose"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "За НП(С)БО 16 ✅",
+          "caption": "300к (75%) пішло у виробництво (Дт 23), 100к простою — одразу в Дт 901.",
+          "metric_badge": "Рах. 91 = 0 · Чесний P&L",
+          "metric_tone": "emerald",
+          "buckets": [
+            {"title": "Розподілені (23)", "amount": "300 тис.", "share": 0.75, "tone": "emerald", "tag": "75% факт"},
+            {"title": "Нерозподіл. (901)", "amount": "100 тис.", "share": 0.25, "tone": "amber", "tag": "Простій"}
+          ],
+          "actors": [
+            {"id": "acc91", "kind": "filter", "label": "Рах. 91 → 0", "value": "400к (75%/25%)", "x": 0.19, "y": 0.52, "tone": "sky"},
+            {"id": "d23", "kind": "warehouse", "label": "Дт 23 (75%)", "value": "300к у товар", "x": 0.79, "y": 0.28, "tone": "emerald"},
+            {"id": "d901", "kind": "shield", "label": "Дт 901 (25%)", "value": "100к у P&L ✅", "x": 0.79, "y": 0.74, "tone": "amber", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "acc91", "to_id": "d23", "label": "750 × 400₴", "packet_text": "300к", "tone": "emerald", "style": "flow", "packet_count": 3, "curved": -0.15},
+            {"from_id": "acc91", "to_id": "d901", "label": "Ціна простою", "packet_text": "100к", "tone": "amber", "style": "flow", "packet_count": 2, "curved": 0.15}
+          ],
+          "callouts": [
+            {"text": "НП(С)БО 16: Рах. 91 = 0 · Чесний P&L!", "x": 0.50, "y": 0.10, "tone": "emerald"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "scenario_choice",
+    "scenario_question": {
+      "prompt": "Цех має нормальну потужність 1 000 год і постійні ЗВВ 400 000 грн. Через відключення світла відпрацювали 750 год, усю продукцію поклали на склад (ще не продали). Куди підуть 100 000 грн нерозподілених ЗВВ за НП(С)БО 16?",
+      "options": [
+        {"id": "a", "text": "Одразу у витрати поточного місяця (Дт 901 Кт 91), зменшуючи прибуток у P&L вже зараз", "is_correct": true, "feedback": "Точно! НП(С)БО 16 забороняє ховати витрати простою у вартості запасів на складі."},
+        {"id": "b", "text": "Залишаться висіти на рахунку 91 до наступного місяця", "is_correct": false, "feedback": "Рахунок 91 на кінець місяця ніколи не має залишку — він завжди закривається в нуль."},
+        {"id": "c", "text": "Увійдуть у собівартість 750 год на рахунок 23 і будуть чекати продажу на складі", "is_correct": false, "feedback": "Це штучно роздує активи складу й завищить поточний прибуток."}
+      ]
+    }
+  },
+  {
+    "id": "boss_w2_model_cvp_audit",
+    "title": "БОС-ФАЙТ Хвилі 2: Аудит квартального прибутку, Power Query та НП(С)БО 16 (3 диверсії)",
+    "module": "Бос-файт Хвилі 2",
+    "wave": 2,
+    "order_index": 30,
+    "fatigue_friendly": false,
+    "cognitive_load": 3,
+    "xp_reward": 150,
+    "prerequisites": [
+      "pbi_022_dim_date_time_intelligence",
+      "sql_025_window_rows_vs_range",
+      "ua_fin_028_unit_econ_ltv_cac_romi",
+      "ua_fin_029_overhead_91_npbo16"
+    ],
+    "tags": ["Бос-файт", "НП(С)БО 16", "ROMI", "Power Query", "Аудит ШІ"],
+    "eli5": {
+      "analogy_title": "Три невидимі гирі, які ШІ зняв із терезів прибутку",
+      "story": "Агент приніс CFO звіт за квартал: «Операційний прибуток — аж 900 000 грн!». Але коли ти вмикаєш рентген Хвилі 2, бачиш три заховані витрати на 400 000 грн: 100к простою цеху (рах. 91) сховали на складі замість 901, у промо-кампанії порахували ROMI від виручки й забули 210к собівартості товарів, а Power Query Combine Files тихо викинув нову колонку доставки з березня на 90к! Знімаємо ілюзії — чесний прибуток рівно 500 000 грн.",
+      "one_rule": "Завищений прибуток на папері народжується на стику 3 шарів: тихого зрізання колонок в ETL, ігнорування COGS у маркетингу й паркування простою рах. 91 на складі."
+    },
+    "tldr": "Фінальна перевірка Хвилі 2: у звіті прибутку на 900 000 грн заховані 3 диверсії (−100к нерозподілені ЗВВ рах. 91, −210к пропущений COGS промо-акції, −90к зникла колонка доставки у Combine Files). Чесний прибуток = 500 000 грн.",
+    "plain_explanation": "Цей Бос-файт перевіряє вміння одночасно ловити помилки у Power Query, управлінському обліку та українських стандартах. Звіт показує 900 000 грн операційного прибутку: (1) цех працював на 75% потужності, але всі 400к постійних ЗВВ (рах. 91) поклали в залишки складу (26) замість списати 100к на Дт 901 за НП(С)БО 16; (2) у P&L рекламної акції (виручка 300к, бюджет 100к) взяли ROMI від виручки і забули списати 70% COGS = 210 000 грн; (3) у папці витрат логістики Power Query використав жорсткий Expand по Січню і тихо втратив березневу колонку `Доставка_Грн` = 90 000 грн. Реальний прибуток = `900к − 100к − 210к − 90к = 500 000 грн`.",
+    "numeric_example": "Звіт ШІ: Операційний прибуток = 900 000 грн.\n• Диверсія #1 (НП(С)БО 16, рах. 91 при 75% потужності): −100 000 грн (має йти в Дт 901).\n• Диверсія #2 (ROMI від виручки без 70% COGS промо-товарів): −210 000 грн.\n• Диверсія #3 (Power Query Combine Files втратив нову колонку Березня): −90 000 грн.\n→ **Чесний операційний прибуток: 500 000 грн** (ШІ завищив прибуток на +80%!).",
+    "ua_context_note": "Бездоганна перемога над Босом Хвилі 2 дає одноразовий бонус +150 XP та +1 Заряд заморозки серії (захищено полем `bossRewardClaimed` у Room).",
+    "code_snippet": "-- Чекліст аудиту Бос-файту Хвилі 2:\n-- 1. Рах. 91 при недозавантаженні -> нерозподілені на Дт 901 (-100к)\n-- 2. ROMI / Промо P&L -> відняти COGS (70% від 300к = -210к)\n-- 3. Power Query Folder -> Table.Combine замість жорсткого Expand (-90к)",
+    "code_language": "Аудит-чекліст",
+    "ai_agent_audit": {
+      "mistake_title": "Потрійне приховування витрат у звіті прибутку (ETL + маркетинг + бухоблік)",
+      "mistake_description": "Кожна з трьох помилок не викликає технічного збою в Power Query, DAX чи Excel, але сумарно приховує 400 000 грн реальних витрат.",
+      "red_flags": [
+        "У Power Query Combine Files стоїть захардкоджений `ExpandTableColumn` по першому файлу",
+        "Промо-ефективність рахується як `(Виручка − Бюджет) / Бюджет` без собівартості",
+        "Постійні ЗВВ (рах. 91) при 75% завантаженні цеху на 100% капіталізовані в запасах"
+      ],
+      "verification_prompt": "Побудуй міст коригувань прибутку для цього звіту: 1) перевір Combine Files на дрейф схеми (`Table.Combine`); 2) додай COGS у розрахунок ROMI; 3) виділи нерозподілені ЗВВ (рах. 91 -> 901) за п. 16 НП(С)БО 16."
+    },
+    "free_recall": {
+      "question": "Які 3 типові «тихі» причини із Хвилі 2 можуть одночасно приховати витрати й завищити операційний прибуток у звіті Power BI без жодної технічної помилки?",
+      "ideal_answer": "1) Дрейф схеми в Power Query Combine Files (жорсткий Expand по 1-му файлу мовчки губить нову колонку витрат); 2) ROMI/юніт-економіка від виручки без вирахування COGS; 3) капіталізація 100% постійних ЗВВ (рах. 91) у запасах при недозавантаженні цеху замість списання на Дт 901 за НП(С)БО 16.",
+      "key_points": [
+        "Power Query: жорсткий Expand по Sample File тихо губить нові колонки витрат",
+        "Юніт-економіка: ROMI без валової маржі/COGS маскує збиткові акції",
+        "НП(С)БО 16: недозавантаження цеху (рах. 91) мусить йти у Дт 901, а не в запаси"
+      ]
+    },
+    "visual_spec": {
+      "schema_version": 3,
+      "archetype": "ledger_split",
+      "title": "Бос-аудит Хвилі 2: 900к → 500к прибутку",
+      "subtitle": "−100к (рах.91), −210к (COGS), −90к (PQ)",
+      "fatigue_default_step": 1,
+      "steps": [
+        {
+          "step_no": 1,
+          "label": "Звіт ШІ (900к) ❌",
+          "caption": "400 тис. грн витрат заховалися в запасах, промо і втраченій колонці PQ!",
+          "metric_badge": "900 000 грн (Завищено!)",
+          "metric_tone": "rose",
+          "buckets": [
+            {"title": "Сховані витрати", "amount": "400 тис.", "share": 0.44, "tone": "rose", "tag": "3 диверсії!"},
+            {"title": "Чесний прибуток", "amount": "500 тис.", "share": 0.56, "tone": "emerald", "tag": "Реальний"}
+          ],
+          "actors": [
+            {"id": "ai", "kind": "report", "label": "Звіт ШІ Q2", "value": "900 000 грн", "x": 0.18, "y": 0.52, "tone": "amber"},
+            {"id": "d1", "kind": "alert", "label": "#1 Рах. 91", "value": "−100к", "x": 0.54, "y": 0.22, "tone": "rose", "pulse": true},
+            {"id": "d2", "kind": "alert", "label": "#2 Промо COGS", "value": "−210к", "x": 0.54, "y": 0.52, "tone": "rose", "pulse": true},
+            {"id": "d3", "kind": "alert", "label": "#3 PQ Доставка", "value": "−90к", "x": 0.54, "y": 0.82, "tone": "rose", "pulse": true}
+          ],
+          "edges": [
+            {"from_id": "ai", "to_id": "d1", "label": "Простій", "packet_text": "-100к", "tone": "rose", "style": "blocked", "packet_count": 2, "curved": -0.18},
+            {"from_id": "ai", "to_id": "d2", "label": "ROMI баг", "packet_text": "-210к", "tone": "rose", "style": "blocked", "packet_count": 3},
+            {"from_id": "ai", "to_id": "d3", "label": "Expand", "packet_text": "-90к", "tone": "rose", "style": "blocked", "packet_count": 2, "curved": 0.18}
+          ],
+          "callouts": [
+            {"text": "3 тихі диверсії приховали 400к витрат!", "x": 0.50, "y": 0.08, "tone": "rose"}
+          ]
+        },
+        {
+          "step_no": 2,
+          "label": "Після аудиту ✅",
+          "caption": "Списали 91→901 (-100к), COGS (-210к) і Доставку (-90к) → чесні 500к.",
+          "metric_badge": "500 000 грн (Точно)",
+          "metric_tone": "emerald",
+          "buckets": [
+            {"title": "Скориговано", "amount": "−400 тис.", "share": 0.0, "tone": "muted", "tag": "Виправлено"},
+            {"title": "Опер. прибуток", "amount": "500 тис.", "share": 1.0, "tone": "emerald", "tag": "CFO OK"}
+          ],
+          "actors": [
+            {"id": "raw", "kind": "report", "label": "900к Звіт ШІ", "value": "Очистка −400к", "x": 0.19, "y": 0.52, "tone": "sky"},
+            {"id": "audit", "kind": "filter", "label": "Аудит Хвилі 2", "value": "−100 −210 −90", "x": 0.51, "y": 0.52, "tone": "emerald"},
+            {"id": "cfo", "kind": "shield", "label": "Чесний P&L", "value": "500 000 грн ✅", "x": 0.82, "y": 0.52, "tone": "emerald", "pulse": true, "badge": "+150 XP"}
+          ],
+          "edges": [
+            {"from_id": "raw", "to_id": "audit", "label": "Рентген", "packet_text": "−400к", "tone": "sky", "style": "flow", "packet_count": 2},
+            {"from_id": "audit", "to_id": "cfo", "label": "Правда CFO", "packet_text": "500к", "tone": "emerald", "style": "flow", "packet_count": 3}
+          ],
+          "callouts": [
+            {"text": "Бос Хвилі 2 пройдено: 500к!", "x": 0.50, "y": 0.10, "tone": "emerald"}
+          ]
+        }
+      ]
+    },
+    "exercise_type": "boss_audit",
+    "boss_audit_challenge": {
+      "report_title": "Квартальний звіт операційного прибутку Q2 від ШІ-агента",
+      "reported_figure": "900 000 грн",
+      "items": [
+        {
+          "id": "b2_1",
+          "label": "Усі 400к постійних ЗВВ (рах. 91) при 75% завантаженні цеху покладено в запаси (26) без списання 100к на 901",
+          "is_sabotage": true,
+          "explanation": "Диверсія #1 (−100 000 грн): порушення п. 16 НП(С)БО 16 — простій не можна ховати в активах складу."
+        },
+        {
+          "id": "b2_2",
+          "label": "Для `SAMEPERIODLASTYEAR` використано суцільну таблицю `Dim_Date` із міткою `Mark as Date Table`",
+          "is_sabotage": false,
+          "explanation": "Це еталонна практика Power BI Time Intelligence — тут усе коректно."
+        },
+        {
+          "id": "b2_3",
+          "label": "У промо-акції (виручка 300к, бюджет 100к) пораховано ROMI від виручки й не віднято 210к COGS (70%)",
+          "is_sabotage": true,
+          "explanation": "Диверсія #2 (−210 000 грн): ігнорування собівартості перетворило збиткову акцію (−10%) на фейковий успіх."
+        },
+        {
+          "id": "b2_4",
+          "label": "Power Query Combine Files використав Expand по Січню й тихо відкинув нову березневу колонку `Доставка_Грн` (90к)",
+          "is_sabotage": true,
+          "explanation": "Диверсія #3 (−90 000 грн): дрейф схеми у папці — лікується через `Table.Combine`."
+        },
+        {
+          "id": "b2_5",
+          "label": "Накопичувальна сума каси в T-SQL має явний фрейм `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`",
+          "is_sabotage": false,
+          "explanation": "Правильний, швидкий і детермінований запис віконної функції без стрибків `RANGE`."
+        }
+      ],
+      "true_figure_summary": "900к − 100к (рах. 91→901) − 210к (COGS промо) − 90к (втрачена доставка PQ) = 500 000 грн чесного операційного прибутку!"
+    },
+    "scenario_question": {
+      "prompt": "У звіті Q2 стоїть 900 000 грн прибутку. Ти знайшов: 100к нерозподілених ЗВВ (рах. 91) у запасах, 210к пропущеного COGS промо-акції і 90к втраченої колонки доставки в Power Query. Який чесний прибуток?",
+      "options": [
+        {"id": "a", "text": "500 000 грн", "is_correct": true, "feedback": "Перемога над Босом Хвилі 2 (+150 XP і +1 Заморозка)! 900 − 100 − 210 − 90 = 500 000 грн."},
+        {"id": "b", "text": "690 000 грн", "is_correct": false, "feedback": "Ти забув відняти 100к нерозподілених ЗВВ та 90к доставки (або 210к COGS)."},
+        {"id": "c", "text": "590 000 грн", "is_correct": false, "feedback": "Ти пропустив 90 000 грн доставки, які мовчки відрізав Power Query Combine Files."}
+      ]
+    }
+  }
+]

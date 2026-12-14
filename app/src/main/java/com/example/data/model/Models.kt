@@ -318,7 +318,8 @@ enum class AppTab {
     MENTOR,
     AUDIT,
     LIBRARY,
-    ARENA
+    ARENA,
+    SETTINGS
 }
 
 data class ImportResult(

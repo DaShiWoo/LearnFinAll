@@ -74,6 +74,9 @@ import com.example.data.model.FsrsRating
 import com.example.data.model.Lesson
 import com.example.data.model.LessonProgress
 import com.example.data.model.LessonStatus
+import com.example.i18n.LessonLocalizer
+import com.example.i18n.tr
+import com.example.settings.LocalAppLanguage
 import com.example.ui.FinDataUiState
 import com.example.ui.components.AiRedFlagCard
 import com.example.ui.components.BossAuditExerciseView
@@ -184,12 +187,15 @@ fun TodayScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Повернутися до черги",
+                                contentDescription = tr("Повернутися до черги", "Back to daily queue"),
                                 tint = Sky400,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Відкрито з бази · Повернутись до черги дня",
+                                text = tr(
+                                    "Відкрито з бази · Повернутись до черги дня",
+                                    "Opened from Library · Back to daily queue"
+                                ),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = Sky300
                             )
@@ -267,12 +273,18 @@ private fun BacklogRecoveryBanner(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "Режим розгрібання завалу (0 нових карток)",
+                    text = tr(
+                        "Режим розгрібання завалу (0 нових карток)",
+                        "Backlog Catch-Up Mode (0 new cards)"
+                    ),
                     style = MaterialTheme.typography.titleSmall,
                     color = TextPrimary
                 )
                 Text(
-                    text = "Накопичилось $dueCount повторень — без стресу, спокійно розберемо по кілька карток за вечір.",
+                    text = tr(
+                        "Накопичилось $dueCount повторень — без стресу, спокійно розберемо по кілька карток за вечір.",
+                        "$dueCount reviews piled up — no stress, let's calmly clear a few cards each evening."
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -311,8 +323,8 @@ private fun EnergyModeSwitcher(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             EnergyModePill(
-                label = "Голова квадратна",
-                subLabel = "2 хв",
+                label = tr("Голова квадратна", "Low Energy"),
+                subLabel = tr("2 хв", "2 min"),
                 icon = Icons.Filled.Bedtime,
                 selected = selectedMode == EnergyMode.FATIGUE,
                 accentColor = Emerald400,
@@ -323,8 +335,8 @@ private fun EnergyModeSwitcher(
                     .testTag("energy_mode_fatigue")
             )
             EnergyModePill(
-                label = "Норм",
-                subLabel = "5 хв",
+                label = tr("Норм", "Standard"),
+                subLabel = tr("5 хв", "5 min"),
                 icon = Icons.Filled.Bolt,
                 selected = selectedMode == EnergyMode.STANDARD,
                 accentColor = Sky400,
@@ -335,8 +347,8 @@ private fun EnergyModeSwitcher(
                     .testTag("energy_mode_standard")
             )
             EnergyModePill(
-                label = "Перевірка задачі",
-                subLabel = "ШІ-аудит",
+                label = tr("Перевірка задачі", "Task Check"),
+                subLabel = tr("ШІ-аудит", "AI Audit"),
                 icon = Icons.Filled.FactCheck,
                 selected = selectedMode == EnergyMode.AUDIT,
                 accentColor = Amber400,
@@ -444,21 +456,20 @@ private fun LessonCardContainer(
         }
     }
 
-    val visibleSteps = remember(isFatigue) {
-        if (isFatigue) {
-            listOf(
-                StepSpec(1, "1 · Простими"),
-                StepSpec(3, "2 · ШІ-пастка"),
-                StepSpec(4, "3 · Практика")
-            )
-        } else {
-            listOf(
-                StepSpec(1, "1 · Простими"),
-                StepSpec(2, "2 · Кейс UA"),
-                StepSpec(3, "3 · ШІ"),
-                StepSpec(4, "4 · Гра")
-            )
-        }
+    val lang = LocalAppLanguage.current
+    val visibleSteps = if (isFatigue) {
+        listOf(
+            StepSpec(1, tr("1 · Простими", "1 · Simple")),
+            StepSpec(3, tr("2 · ШІ-пастка", "2 · AI Trap")),
+            StepSpec(4, tr("3 · Практика", "3 · Practice"))
+        )
+    } else {
+        listOf(
+            StepSpec(1, tr("1 · Простими", "1 · Simple")),
+            StepSpec(2, tr("2 · Кейс UA", "2 · Case")),
+            StepSpec(3, tr("3 · ШІ", "3 · AI")),
+            StepSpec(4, tr("4 · Гра", "4 · Game"))
+        )
     }
 
     val effectiveStep = when {
@@ -496,7 +507,7 @@ private fun LessonCardContainer(
                         color = SkyContainer
                     ) {
                         Text(
-                            text = lesson.module,
+                            text = LessonLocalizer.localizedModule(lesson.module, lang),
                             style = MaterialTheme.typography.labelMedium,
                             color = Sky300,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -507,7 +518,11 @@ private fun LessonCardContainer(
                         color = if (isDueReview) AmberContainer else EmeraldContainer
                     ) {
                         Text(
-                            text = if (isDueReview) "FSRS Повторення" else "Хвиля ${lesson.wave}",
+                            text = if (isDueReview) {
+                                tr("FSRS Повторення", "FSRS Review")
+                            } else {
+                                tr("Хвиля ${lesson.wave}", "Wave ${lesson.wave}")
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = if (isDueReview) Amber400 else Emerald400,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -526,7 +541,7 @@ private fun LessonCardContainer(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = if (isFatigue) "2 хв" else "5 хв",
+                        text = if (isFatigue) tr("2 хв", "2 min") else tr("5 хв", "5 min"),
                         style = MaterialTheme.typography.labelMedium,
                         color = TextMuted
                     )
@@ -550,7 +565,7 @@ private fun LessonCardContainer(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Build,
-                            contentDescription = "Ремонт розуміння",
+                            contentDescription = tr("Ремонт розуміння", "Concept Repair"),
                             tint = Amber400,
                             modifier = Modifier
                                 .padding(top = 2.dp)
@@ -558,12 +573,15 @@ private fun LessonCardContainer(
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                text = "Ремонт розуміння",
+                                text = tr("Ремонт розуміння", "Concept Repair"),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = Amber400
                             )
                             Text(
-                                text = "Ця картка вже ${progress?.lapses ?: 4} рази збивала з пантелику — це нормально! Почнемо спокійно з простої аналогії (Крок 1).",
+                                text = tr(
+                                    "Ця картка вже ${progress?.lapses ?: 4} рази збивала з пантелику — це нормально! Почнемо спокійно з простої аналогії (Крок 1).",
+                                    "This card tripped you up ${progress?.lapses ?: 4} times — totally normal! Let's start calmly from the simple analogy (Step 1)."
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextPrimary
                             )
@@ -574,7 +592,7 @@ private fun LessonCardContainer(
 
             // Title
             Text(
-                text = lesson.title,
+                text = LessonLocalizer.localizedTitle(lesson, lang),
                 style = MaterialTheme.typography.headlineSmall,
                 color = TextPrimary
             )
@@ -731,7 +749,7 @@ private fun StepOneEli5(
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "ОДНЕ ПРАВИЛО ЗАМІСТЬ ЛЕКЦІЇ",
+                            text = tr("ОДНЕ ПРАВИЛО ЗАМІСТЬ ЛЕКЦІЇ", "ONE RULE INSTEAD OF A LECTURE"),
                             style = MaterialTheme.typography.labelSmall,
                             color = Emerald400,
                             fontWeight = FontWeight.Bold
@@ -770,7 +788,7 @@ private fun StepOneEli5(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "ТЕКСТОВА АНАЛОГІЯ (ДЛЯ ЧИТАННЯ)",
+                                text = tr("ТЕКСТОВА АНАЛОГІЯ (ДЛЯ ЧИТАННЯ)", "TEXT ANALOGY (OPTIONAL READ)"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Sky300,
                                 fontWeight = FontWeight.Bold
@@ -782,7 +800,7 @@ private fun StepOneEli5(
                             )
                         }
                         Text(
-                            text = if (showFullStoryText) "Згорнути ▲" else "Читати ▼",
+                            text = if (showFullStoryText) tr("Згорнути ▲", "Hide ▲") else tr("Читати ▼", "Read ▼"),
                             style = MaterialTheme.typography.labelMedium,
                             color = Sky400,
                             fontWeight = FontWeight.SemiBold
@@ -812,7 +830,7 @@ private fun StepOneEli5(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = "СУТЬ В ОДНОМУ РЕЧЕННІ (TL;DR)",
+                        text = tr("СУТЬ В ОДНОМУ РЕЧЕННІ (TL;DR)", "KEY TAKEAWAY (TL;DR)"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Emerald400,
                         fontWeight = FontWeight.Bold
@@ -848,9 +866,9 @@ private fun StepOneEli5(
         ) {
             Text(
                 text = when {
-                    isLeechLocked -> "Суть зрозуміла — йдемо далі"
-                    isFatigue -> "Далі: де косячить ШІ"
-                    else -> "Далі: український кейс"
+                    isLeechLocked -> tr("Суть зрозуміла — йдемо далі", "Got the core idea — continue")
+                    isFatigue -> tr("Далі: де косячить ШІ", "Next: Where AI slips up")
+                    else -> tr("Далі: український кейс", "Next: Practical Case")
                 },
                 style = MaterialTheme.typography.titleMedium
             )
@@ -871,7 +889,7 @@ private fun StepTwoUkrainianCase(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
-            text = "УКРАЇНСЬКИЙ КЕЙС У ЦИФРАХ",
+            text = tr("УКРАЇНСЬКИЙ КЕЙС У ЦИФРАХ", "PRACTICAL CASE IN NUMBERS"),
             style = MaterialTheme.typography.labelSmall,
             color = Sky300,
             fontWeight = FontWeight.Bold
@@ -907,7 +925,7 @@ private fun StepTwoUkrainianCase(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "ПРИКЛАД У ЦИФРАХ",
+                            text = tr("ПРИКЛАД У ЦИФРАХ", "NUMERIC EXAMPLE"),
                             style = MaterialTheme.typography.labelSmall,
                             color = Sky300,
                             fontWeight = FontWeight.Bold
@@ -946,7 +964,7 @@ private fun StepTwoUkrainianCase(
                             modifier = Modifier.size(17.dp)
                         )
                         Text(
-                            text = "РЕАЛІЇ УКРАЇНСЬКОГО БІЗНЕСУ",
+                            text = tr("РЕАЛІЇ УКРАЇНСЬКОГО БІЗНЕСУ", "BUSINESS REALITIES (UA)"),
                             style = MaterialTheme.typography.labelSmall,
                             color = Sky300,
                             fontWeight = FontWeight.Bold
@@ -975,7 +993,7 @@ private fun StepTwoUkrainianCase(
                 .testTag("step_2_next_button")
         ) {
             Text(
-                text = "Далі: де косячить ШІ",
+                text = tr("Далі: де косячить ШІ", "Next: Where AI slips up"),
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -1031,10 +1049,10 @@ private fun StepThreeAiAudit(
         ) {
             Text(
                 text = when (lesson.exerciseType) {
-                    ExerciseTypes.BUG_HUNTER -> "Далі: зловити баг"
-                    ExerciseTypes.BOSS_AUDIT -> "Далі: Boss-аудит (+150 XP)"
-                    ExerciseTypes.QUICK_AUDIT_TF -> "Далі: швидкий аудит"
-                    else -> "Далі: практичне питання"
+                    ExerciseTypes.BUG_HUNTER -> tr("Далі: зловити баг", "Next: Catch the Bug")
+                    ExerciseTypes.BOSS_AUDIT -> tr("Далі: Boss-аудит (+150 XP)", "Next: Boss Audit (+150 XP)")
+                    ExerciseTypes.QUICK_AUDIT_TF -> tr("Далі: швидкий аудит", "Next: Quick Audit")
+                    else -> tr("Далі: практичне питання", "Next: Practice Question")
                 },
                 style = MaterialTheme.typography.titleMedium
             )
@@ -1154,7 +1172,7 @@ private fun EveningCompleteState(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_evening_complete_1796888026022),
-                    contentDescription = "Вечірнє навчання завершено",
+                    contentDescription = tr("Вечірнє навчання завершено", "Evening session complete"),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -1177,18 +1195,33 @@ private fun EveningCompleteState(
             ) {
                 Text(
                     text = when {
-                        isNewCardCapReached -> "Денний ліміт нових карток ($dailyNewLimit) виконано!"
-                        isFatigueMode -> "Усі легкі картки на сьогодні пройдено!"
-                        else -> "На сьогодні все — мозок вільний!"
+                        isNewCardCapReached -> tr(
+                            "Денний ліміт нових карток ($dailyNewLimit) виконано!",
+                            "Daily new card limit ($dailyNewLimit) reached!"
+                        )
+                        isFatigueMode -> tr(
+                            "Усі легкі картки на сьогодні пройдено!",
+                            "All low-energy cards for today are done!"
+                        )
+                        else -> tr(
+                            "На сьогодні все — мозок вільний!",
+                            "All done for today — mind free!"
+                        )
                     },
                     style = MaterialTheme.typography.headlineSmall,
                     color = TextPrimary
                 )
                 Text(
                     text = if (completedToday > 0) {
-                        "Сьогодні пройдено карток: $completedToday. Краще зупинитися вчасно, ніж вигоріти — FSRS автоматично підготує наступну чергу повторень."
+                        tr(
+                            "Сьогодні пройдено карток: $completedToday. Краще зупинитися вчасно, ніж вигоріти — FSRS автоматично підготує наступну чергу повторень.",
+                            "Cards completed today: $completedToday. Stopping on time beats burnout — FSRS will prepare your next review queue automatically."
+                        )
                     } else {
-                        "Усі доступні уроки вже заплановані на наступні повторення. Можеш переключити режим або імпортувати нові уроки у базі."
+                        tr(
+                            "Усі доступні уроки вже заплановані на наступні повторення. Можеш переключити режим або імпортувати нові уроки у базі.",
+                            "All available lessons are already scheduled for upcoming reviews. Switch modes or open the Library to pick any lesson."
+                        )
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
@@ -1213,7 +1246,7 @@ private fun EveningCompleteState(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Повторити картку ще раз", style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Повторити картку ще раз", "Review Another Card"), style = MaterialTheme.typography.titleSmall)
                 }
 
                 OutlinedButton(
@@ -1227,7 +1260,7 @@ private fun EveningCompleteState(
                         .minimumInteractiveComponentSize()
                         .testTag("open_library_from_complete_button")
                 ) {
-                    Text("Відкрити Базу / Імпорт JSON", style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Відкрити Базу / Імпорт JSON", "Open Library / Import JSON"), style = MaterialTheme.typography.titleSmall)
                 }
             }
         }

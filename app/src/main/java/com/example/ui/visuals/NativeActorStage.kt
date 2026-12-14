@@ -66,6 +66,7 @@ import com.example.data.model.VisualCallout
 import com.example.data.model.VisualEdge
 import com.example.data.model.VisualSandboxMode
 import com.example.data.model.VisualStep
+import com.example.i18n.tr
 import com.example.ui.theme.Rose400
 import com.example.ui.theme.Sky300
 import com.example.ui.theme.Sky400
@@ -586,7 +587,7 @@ internal fun NativeActorStage(
                         .clickable { onSelectSandbox(null) }
                 ) {
                     Text(
-                        text = "Сюжет",
+                        text = tr("Сюжет", "Story"),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (selectedSandboxIndex == null) Sky300 else TextSecondary,
                         fontWeight = FontWeight.Bold,

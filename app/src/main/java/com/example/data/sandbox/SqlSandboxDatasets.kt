@@ -14,6 +14,7 @@ object SqlSandboxDatasets {
     const val DATASET_UA_1C_SALES = "ua_1c_sales"
     const val DATASET_ORDERS_PAYMENTS_NULL = "orders_payments_null"
     const val DATASET_INVENTORY_FIFO = "inventory_fifo"
+    const val DATASET_WINDOW_DUPLICATE_DATES = "window_duplicate_dates"
 
     val allDatasets: List<SandboxDatasetSpec> = listOf(
         SandboxDatasetSpec(
@@ -138,6 +139,31 @@ object SqlSandboxDatasets {
                 );
                 """.trimIndent(),
                 "INSERT INTO sales VALUES (1, '2026-09-25', 120, 650.0);"
+            )
+        ),
+        SandboxDatasetSpec(
+            id = DATASET_WINDOW_DUPLICATE_DATES,
+            title = "Віконні функції: Однакові дати + Повторні платежі (Хвиля 2)",
+            description = "Банківська виписка з двома платежами в один день ('2026-11-05') для живої перевірки різниці RANGE vs ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, ROW_NUMBER() та LAG().",
+            schemaSummary = "bank_ledger(txn_id, txn_date, client_name, amount_uah)",
+            quickColumns = listOf(
+                "bank_ledger", "txn_id", "txn_date", "client_name", "amount_uah",
+                "ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW",
+                "ROW_NUMBER() OVER (", "LAG(amount_uah) OVER ("
+            ),
+            setupStatements = listOf(
+                """
+                CREATE TABLE bank_ledger (
+                    txn_id INTEGER PRIMARY KEY,
+                    txn_date TEXT NOT NULL,
+                    client_name TEXT NOT NULL,
+                    amount_uah REAL NOT NULL
+                );
+                """.trimIndent(),
+                "INSERT INTO bank_ledger VALUES (1, '2026-11-01', 'ТОВ Альфа', 100000.0);",
+                "INSERT INTO bank_ledger VALUES (2, '2026-11-05', 'ТОВ Бета', 150000.0);",
+                "INSERT INTO bank_ledger VALUES (3, '2026-11-05', 'ФОП Коваль', 250000.0);",
+                "INSERT INTO bank_ledger VALUES (4, '2026-11-10', 'ТОВ Альфа', 300000.0);"
             )
         )
     )

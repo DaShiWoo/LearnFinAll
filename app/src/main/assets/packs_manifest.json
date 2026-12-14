@@ -1,0 +1,21 @@
+{
+  "manifest_version": 2,
+  "packs": [
+    {
+      "pack_id": "pack_wave1_ua",
+      "asset_path": "ua_lessons_v2.json",
+      "pack_version": 2,
+      "schema_version": 22,
+      "order_range": [6, 18],
+      "unlock_policy": "always"
+    },
+    {
+      "pack_id": "pack_wave2_ua",
+      "asset_path": "packs/pack_wave2_ua.json",
+      "pack_version": 1,
+      "schema_version": 22,
+      "order_range": [19, 30],
+      "unlock_policy": "after_boss_w1"
+    }
+  ]
+}

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.sandbox.SandboxResult
 import com.example.data.sandbox.SqlSandboxEngine
+import com.example.i18n.tr
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.CodeTextStyle
@@ -164,7 +165,7 @@ fun QueryDissectorView(
                         color = Sky300
                     )
                     Text(
-                        text = "Рядки ${activeSubgoal.startLine}–${activeSubgoal.endLine}",
+                        text = tr("Рядки ${activeSubgoal.startLine}–${activeSubgoal.endLine}", "Lines ${activeSubgoal.startLine}–${activeSubgoal.endLine}"),
                         style = MaterialTheme.typography.labelSmall,
                         color = Emerald400,
                         fontWeight = FontWeight.Bold
@@ -322,12 +323,16 @@ fun QueryDissectorView(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = "Виконати в SQLite",
+                            contentDescription = tr("Виконати в SQLite", "Run in SQLite"),
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (isRunningLive) "Виконується..." else "Перевірити весь CTE у локальній SQLite (Offline)"
+                            text = if (isRunningLive) {
+                                tr("Виконується...", "Running...")
+                            } else {
+                                tr("Перевірити весь CTE у локальній SQLite (Offline)", "Verify full CTE in local SQLite (Offline)")
+                            }
                         )
                     }
 
@@ -339,10 +344,12 @@ fun QueryDissectorView(
                         ) {
                             Text(
                                 text = if (res.success) {
-                                    "SQLite підтвердила: ${res.rowCount} рядків за ${res.executionMs} мс · " +
-                                        res.rows.joinToString(" | ") { it.joinToString(" / ") }
+                                    tr(
+                                        "SQLite підтвердила: ${res.rowCount} рядків за ${res.executionMs} мс · ",
+                                        "SQLite verified: ${res.rowCount} rows in ${res.executionMs} ms · "
+                                    ) + res.rows.joinToString(" | ") { it.joinToString(" / ") }
                                 } else {
-                                    res.errorMessage ?: "Помилка SQLite"
+                                    res.errorMessage ?: tr("Помилка SQLite", "SQLite error")
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (res.success) Emerald400 else Rose300,
@@ -368,12 +375,12 @@ fun QueryDissectorView(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.AutoAwesome,
-                        contentDescription = "Пояснити у ШІ-ментора",
+                        contentDescription = tr("Пояснити у ШІ-ментора", "Explain with AI Mentor"),
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Пояснити цей шматок у ШІ-ментора",
+                        text = tr("Пояснити цей шматок у ШІ-ментора", "Explain this snippet with AI Mentor"),
                         style = MaterialTheme.typography.labelLarge
                     )
                 }
@@ -385,12 +392,12 @@ fun QueryDissectorView(
                     ) {
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = "Розібрано",
+                            contentDescription = tr("Розібрано", "Dissected"),
                             tint = Emerald400,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "Усі підцілі CTE розібрано!",
+                            text = tr("Усі підцілі CTE розібрано!", "All CTE subgoals dissected!"),
                             style = MaterialTheme.typography.labelMedium,
                             color = Emerald400
                         )

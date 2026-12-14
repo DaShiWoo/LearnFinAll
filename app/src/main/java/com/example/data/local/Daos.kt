@@ -25,6 +25,37 @@ interface LessonDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLessons(lessons: List<LessonEntity>)
+
+    @Query(
+        """
+        INSERT INTO lessons (
+            id, title, module, wave, orderIndex,
+            fatigueFriendly, cognitiveLoad, isCustom, payloadJson
+        ) VALUES (
+            :id, :title, :module, :wave, :orderIndex,
+            :fatigueFriendly, :cognitiveLoad, 0, :payloadJson
+        )
+        ON CONFLICT(id) DO UPDATE SET
+            title = excluded.title,
+            module = excluded.module,
+            wave = excluded.wave,
+            orderIndex = excluded.orderIndex,
+            fatigueFriendly = excluded.fatigueFriendly,
+            cognitiveLoad = excluded.cognitiveLoad,
+            payloadJson = excluded.payloadJson
+        WHERE lessons.isCustom = 0
+        """
+    )
+    suspend fun safeUpsertSystemLesson(
+        id: String,
+        title: String,
+        module: String,
+        wave: Int,
+        orderIndex: Int,
+        fatigueFriendly: Boolean,
+        cognitiveLoad: Int,
+        payloadJson: String
+    )
 }
 
 @Dao

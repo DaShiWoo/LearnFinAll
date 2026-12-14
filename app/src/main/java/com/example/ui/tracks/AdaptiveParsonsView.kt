@@ -40,6 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.i18n.tr
+import com.example.settings.AppLanguage
+import com.example.settings.LocalAppLanguage
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.CodeTextStyle
@@ -77,6 +80,7 @@ fun AdaptiveParsonsView(
     var hintsUsed by remember(spec.instruction) { mutableIntStateOf(0) }
     var feedbackMessage by remember(spec.instruction) { mutableStateOf<String?>(null) }
     var solved by remember(spec.instruction) { mutableStateOf(false) }
+    val isEn = LocalAppLanguage.current == AppLanguage.EN
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -105,7 +109,10 @@ fun AdaptiveParsonsView(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "ТВІЙ ЗАПИТ (${placedBlocks.size} / ${spec.expectedOrderIds.size} блоків)",
+                    text = tr(
+                        "ТВІЙ ЗАПИТ (${placedBlocks.size} / ${spec.expectedOrderIds.size} блоків)",
+                        "YOUR QUERY (${placedBlocks.size} / ${spec.expectedOrderIds.size} blocks)"
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = Sky300,
                     fontWeight = FontWeight.Bold
@@ -113,7 +120,10 @@ fun AdaptiveParsonsView(
 
                 if (placedBlocks.isEmpty()) {
                     Text(
-                        text = "Додай потрібні рядки з банку нижче, вистав порядок (↑/↓) і відступи (←/→).",
+                        text = tr(
+                            "Додай потрібні рядки з банку нижче, вистав порядок (↑/↓) і відступи (←/→).",
+                            "Add the needed lines from the bank below, set their order (↑/↓) and indentation (←/→)."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
@@ -247,7 +257,10 @@ fun AdaptiveParsonsView(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "БАНК БЛОКІВ (серед них є пастки-дистрактори!)",
+                        text = tr(
+                            "БАНК БЛОКІВ (серед них є пастки-дистрактори!)",
+                            "BLOCK BANK (contains distractor traps!)"
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = Amber400,
                         fontWeight = FontWeight.Bold
@@ -334,19 +347,30 @@ fun AdaptiveParsonsView(
                     when {
                         distractorInPlaced != null -> {
                             placedBlocks = placedBlocks.filterNot { it.block.id == distractorInPlaced.block.id }
-                            feedbackMessage = "Адаптивна допомога: прибрали блок-пастку (${distractorInPlaced.block.hint})"
+                            feedbackMessage = if (isEn) {
+                                "Adaptive help: removed trap block (${distractorInPlaced.block.hint})"
+                            } else {
+                                "Адаптивна допомога: прибрали блок-пастку (${distractorInPlaced.block.hint})"
+                            }
                         }
                         distractorInBank != null -> {
                             bankBlocks = bankBlocks.filterNot { it.id == distractorInBank.id }
-                            feedbackMessage = "Адаптивна допомога: прибрали зайвий дистрактор із банку (${distractorInBank.hint})"
+                            feedbackMessage = if (isEn) {
+                                "Adaptive help: removed distractor from bank (${distractorInBank.hint})"
+                            } else {
+                                "Адаптивна допомога: прибрали зайвий дистрактор із банку (${distractorInBank.hint})"
+                            }
                         }
                         else -> {
-                            // Auto-align indents for currently placed valid blocks
                             placedBlocks = placedBlocks.map { placed ->
                                 val targetIndent = spec.expectedIndentById[placed.block.id] ?: 0
                                 placed.copy(indent = targetIndent)
                             }
-                            feedbackMessage = "Адаптивна допомога: вирівняли відступи для правильних блоків!"
+                            feedbackMessage = if (isEn) {
+                                "Adaptive help: aligned indentation for valid blocks!"
+                            } else {
+                                "Адаптивна допомога: вирівняли відступи для правильних блоків!"
+                            }
                         }
                     }
                 },
@@ -359,11 +383,16 @@ fun AdaptiveParsonsView(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Lightbulb,
-                    contentDescription = "Адаптивна допомога",
+                    contentDescription = tr("Адаптивна допомога", "Adaptive help"),
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Спростити задачу (прибрати пастку / вирівняти відступ)")
+                Text(
+                    tr(
+                        "Спростити задачу (прибрати пастку / вирівняти відступ)",
+                        "Simplify task (remove trap / align indent)"
+                    )
+                )
             }
         }
 
@@ -379,15 +408,27 @@ fun AdaptiveParsonsView(
                     when {
                         distractorUsed != null -> {
                             failedAttempts += 1
-                            feedbackMessage = "У запиті є блок-пастка: ${distractorUsed.block.hint.ifBlank { "прибери зайвий рядок" }}"
+                            feedbackMessage = if (isEn) {
+                                "Trap block detected: ${distractorUsed.block.hint.ifBlank { "remove extra line" }}"
+                            } else {
+                                "У запиті є блок-пастка: ${distractorUsed.block.hint.ifBlank { "прибери зайвий рядок" }}"
+                            }
                         }
                         !idsMatch -> {
                             failedAttempts += 1
-                            feedbackMessage = "Порядок або склад блоків ще не збігається (потрібно ${spec.expectedOrderIds.size} правильних рядків у логічному порядку CTE -> SELECT -> FROM -> LEFT JOIN)."
+                            feedbackMessage = if (isEn) {
+                                "Order or selection doesn't match yet (${spec.expectedOrderIds.size} valid lines needed in logical CTE -> SELECT -> FROM -> LEFT JOIN order)."
+                            } else {
+                                "Порядок або склад блоків ще не збігається (потрібно ${spec.expectedOrderIds.size} правильних рядків у логічному порядку CTE -> SELECT -> FROM -> LEFT JOIN)."
+                            }
                         }
                         !indentsMatch -> {
                             failedAttempts += 1
-                            feedbackMessage = "Порядок правильний! Але перевір 2D-відступ (→) для внутрішнього SELECT всередині WITH (...)."
+                            feedbackMessage = if (isEn) {
+                                "Order is right! Now check the 2D indentation (→) for the inner SELECT inside WITH (...)."
+                            } else {
+                                "Порядок правильний! Але перевір 2D-відступ (→) для внутрішнього SELECT всередині WITH (...)."
+                            }
                         }
                         else -> {
                             solved = true
@@ -405,7 +446,7 @@ fun AdaptiveParsonsView(
                     .testTag("parsons_check_button")
             ) {
                 Text(
-                    text = "Перевірити конструкцію",
+                    text = tr("Перевірити конструкцію", "Check Query"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )

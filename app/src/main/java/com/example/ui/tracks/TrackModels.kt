@@ -141,9 +141,9 @@ object TrackCatalog {
     val allTracks: List<LearningTrack> = listOf(
         LearningTrack(
             id = TRACK_MSSQL_1C,
-            title = "MS SQL + 1С/BAS: Від 0 до 3-CTE дебагу",
-            badge = "5 рівнів · Offline SQLite",
-            description = "Прогресивна драбина: PRIMM читання -> 2D Parsons конструктор -> Анатомія 30-рядкового CTE 1С -> Жива пісочниця SQLite.",
+            title = "MS SQL + 1С/BAS: Від 0 до Віконних функцій",
+            badge = "7 рівнів · Хвиля 1+2 · SQLite",
+            description = "Прогресивна драбина: PRIMM читання -> 2D Parsons конструктор -> Жива пісочниця SQLite -> Хвиля 2: ROWS vs RANGE, ROW_NUMBER() і LAG().",
             exercises = listOf(
                 // Level 0: PRIMM Dissector for basic 1C _Document142 filter
                 TrackExercise(
@@ -417,6 +417,87 @@ FROM sales s
 CROSS JOIN avg_cost a;
                         """.trimIndent()
                     )
+                ),
+                // Level 5 (Wave 2): PRIMM SQL Sandbox — Window ROWS vs RANGE on Duplicate Dates
+                TrackExercise(
+                    id = "sql_lvl5_window_rows_range",
+                    trackId = TRACK_MSSQL_1C,
+                    level = 5,
+                    levelLabel = "Хвиля 2 · Рівень 5 · Віконний SQL",
+                    title = "Чому Running Total стрибає на однакових датах? (ROWS vs RANGE)",
+                    subtitle = "Запусти запит на bank_ledger (2 платежі за 2026-11-05) і приборкай стрибок 500 000 через ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW.",
+                    xpReward = 70,
+                    type = TrackExerciseType.SQL_SANDBOX_PRIMM,
+                    sqlSandbox = SqlSandboxPrimmSpec(
+                        datasetId = SqlSandboxDatasets.DATASET_WINDOW_DUPLICATE_DATES,
+                        missionTitle = "Порахуй плавний наростаючий підсумок (250000 на txn_id=2, а не 500000!)",
+                        predictQuestion = "У bank_ledger за 2026-11-05 є 2 платежі (150к і 250к; до цього 100к). Що покаже SUM(amount_uah) OVER (ORDER BY txn_date) для першого рядка 2026-11-05?",
+                        predictOptions = listOf(
+                            "250 000 грн (100к + 150к)" to false,
+                            "500 000 грн (бо дефолтний RANGE склеює однакові дати!)" to true,
+                            "150 000 грн" to false
+                        ),
+                        starterSql = """
+SELECT
+    txn_id,
+    txn_date,
+    amount_uah,
+    SUM(amount_uah) OVER (ORDER BY txn_date) AS running_total
+FROM bank_ledger
+ORDER BY txn_date, txn_id;
+                        """.trimIndent(),
+                        modifyPrompt = "Додай tie-breaker txn_id і явну рамку ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, щоб txn_id=2 показав 250000.0.",
+                        expectedCheckDescription = "Запит має повернути 4 рядки і містити плавне значення 250000 на txn_id=2.",
+                        expectedMinRows = 4,
+                        expectedMustContainValue = "250000",
+                        solutionSql = """
+SELECT
+    txn_id,
+    txn_date,
+    amount_uah,
+    SUM(amount_uah) OVER (
+        ORDER BY txn_date, txn_id
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS running_total
+FROM bank_ledger
+ORDER BY txn_date, txn_id;
+                        """.trimIndent()
+                    )
+                ),
+                // Level 6 (Wave 2): 2D Adaptive Parsons — ROW_NUMBER Deduplication + LAG
+                TrackExercise(
+                    id = "sql_lvl6_parsons_row_number_lag",
+                    trackId = TRACK_MSSQL_1C,
+                    level = 6,
+                    levelLabel = "Хвиля 2 · Рівень 6 · 2D Parsons",
+                    title = "Збери дедуплікацію ROW_NUMBER() + дельту LAG()",
+                    subtitle = "Вибери останній платіж кожного клієнта без згортання GROUP BY та відкинь 2 пастки-дистрактори!",
+                    xpReward = 60,
+                    type = TrackExerciseType.ADAPTIVE_PARSONS,
+                    parsons = AdaptiveParsonsSpec(
+                        instruction = "Збери CTE ranked, яка нумерує платежі кожного клієнта від найновішого, бере попередній платіж через LAG() і фільтрує rn = 1 у зовнішньому SELECT:",
+                        language = "SQL",
+                        initialShuffledBlocks = listOf(
+                            ParsonsBlock("w2_dist_where", "WHERE ROW_NUMBER() OVER (PARTITION BY client_name ORDER BY txn_date DESC) = 1", expectedIndent = 0, isDistractor = true, hint = "Віконні функції не можна писати прямо у WHERE — потрібна CTE!"),
+                            ParsonsBlock("w2_with", "WITH ranked AS (", expectedIndent = 0),
+                            ParsonsBlock("w2_inner_sel", "SELECT client_name, txn_date, amount_uah,", expectedIndent = 1),
+                            ParsonsBlock("w2_rn_lag", "ROW_NUMBER() OVER (PARTITION BY client_name ORDER BY txn_date DESC) AS rn, LAG(amount_uah) OVER (PARTITION BY client_name ORDER BY txn_date) AS prev_amt", expectedIndent = 1),
+                            ParsonsBlock("w2_inner_from", "FROM bank_ledger", expectedIndent = 1),
+                            ParsonsBlock("w2_close", ")", expectedIndent = 0),
+                            ParsonsBlock("w2_dist_gb", "GROUP BY client_name, txn_date", expectedIndent = 1, isDistractor = true, hint = "GROUP BY згортає рядки, а віконна функція зберігає деталізацію!"),
+                            ParsonsBlock("w2_outer", "SELECT client_name, amount_uah, prev_amt FROM ranked WHERE rn = 1;", expectedIndent = 0)
+                        ),
+                        expectedOrderIds = listOf("w2_with", "w2_inner_sel", "w2_rn_lag", "w2_inner_from", "w2_close", "w2_outer"),
+                        expectedIndentById = mapOf(
+                            "w2_with" to 0,
+                            "w2_inner_sel" to 1,
+                            "w2_rn_lag" to 1,
+                            "w2_inner_from" to 1,
+                            "w2_close" to 0,
+                            "w2_outer" to 0
+                        ),
+                        successExplanation = "Блискуче! CTE ізолює ROW_NUMBER() + LAG(), тому зовнішній WHERE rn = 1 легально бере останній запис кожного клієнта разом із попередньою сумою."
+                    )
                 )
             )
         ),
@@ -477,6 +558,61 @@ SUMX(
                                 resultBadge = "20 000 грн ✅",
                                 isBug = false,
                                 explanation = "VALUES(Dim_Manager[Name]) створює віртуальний список менеджерів, SUMX обходить кожного у Row Context, а виклик міри [Продажі] робить Context Transition для кожного менеджера окремо."
+                            )
+                        )
+                    )
+                ),
+                // Level 2 (Wave 2): DAX CALCULATE Override vs KEEPFILTERS & REMOVEFILTERS
+                TrackExercise(
+                    id = "dax_lvl2_calculate_keepfilters",
+                    trackId = TRACK_DAX_PBI,
+                    level = 2,
+                    levelLabel = "Хвиля 2 · Рівень 2 · CALCULATE",
+                    title = "CALCULATE: Чому фільтр стирає зріз і як рятує KEEPFILTERS?",
+                    subtitle = "Простеж, як звичайний предикат у CALCULATE перезаписує слайсер категорії, а KEEPFILTERS і REMOVEFILTERS працюють точно.",
+                    xpReward = 55,
+                    type = TrackExerciseType.DAX_CONTEXT_TRACER,
+                    daxTracer = DaxTracerSpec(
+                        measureCode = """
+-- БАГ (перезаписує слайсер на всіх рядках матриці!):
+VIP Продажі (Баг) = CALCULATE([Продажі], Dim_Product[Tier] = "VIP")
+
+-- ОК (перетин зі слайсером без підміни інших категорій):
+VIP Продажі (OK) = CALCULATE([Продажі], KEEPFILTERS(Dim_Product[Tier] = "VIP"))
+
+-- Частка від загального по всіх категоріях:
+Частка % = DIVIDE([Продажі], CALCULATE([Продажі], REMOVEFILTERS(Dim_Product)))
+                        """.trimIndent(),
+                        steps = listOf(
+                            DaxContextStep(
+                                id = "calc_s1",
+                                label = "Рядок 'Basic' · Баг ❌",
+                                filterContext = listOf("Матриця: Tier = 'Basic'", "CALCULATE робить ALL(Tier) + Tier = 'VIP'"),
+                                rowContext = "Немає",
+                                formulaEvaluation = "CALCULATE СТЕР 'Basic' і підставив 'VIP' → повернув продажі VIP у рядку Basic!",
+                                resultBadge = "420 000 грн у рядку Basic ❌",
+                                isBug = true,
+                                explanation = "Предикат Col = 'VIP' всередині CALCULATE неявно викликає FILTER(ALL(Col), Col = 'VIP'), повністю перезаписуючи поточний фільтр-контекст матриці!"
+                            ),
+                            DaxContextStep(
+                                id = "calc_s2",
+                                label = "Рядок 'Basic' · KEEPFILTERS ✅",
+                                filterContext = listOf("Матриця: Tier = 'Basic'", "KEEPFILTERS: Tier = 'VIP' (перетин = ∅)"),
+                                rowContext = "Немає",
+                                formulaEvaluation = "Перетин ('Basic' ∩ 'VIP') порожній → BLANK()",
+                                resultBadge = "BLANK() (немає фейкових чисел) ✅",
+                                isBug = false,
+                                explanation = "KEEPFILTERS додає умову як перетин із наявним фільтром замість перезапису — рядок 'Basic' чесно порожній, а 'VIP' показує 420 000 грн."
+                            ),
+                            DaxContextStep(
+                                id = "calc_s3",
+                                label = "Частка · REMOVEFILTERS ✅",
+                                filterContext = listOf("Знаменник: REMOVEFILTERS(Dim_Product) знімає фільтр категорії, але зберігає Dim_Date"),
+                                rowContext = "Немає",
+                                formulaEvaluation = "DIVIDE(420 000, 1 000 000) = 42,0%",
+                                resultBadge = "42,0% (чистий % від Total) ✅",
+                                isBug = false,
+                                explanation = "REMOVEFILTERS читається прозоріше за ALL() і знімає фільтр лише з цільового довідника, не ламаючи фільтр року з Dim_Date."
                             )
                         )
                     )
@@ -566,6 +702,87 @@ SUMX(
                             )
                         ),
                         fixFormula = "=SUM(C2:C3)/SUM(B2:B3)  // або =SUMPRODUCT(B2:B3, D2:D3)/SUM(B2:B3) → 14,0%"
+                    )
+                ),
+                // Level 3 (Wave 2): Power Query Unpivot Other Columns & Schema Drift
+                TrackExercise(
+                    id = "pq_lvl2_unpivot_schema_drift",
+                    trackId = TRACK_PQ_EXCEL,
+                    level = 3,
+                    levelLabel = "Хвиля 2 · Рівень 3 · Unpivot & Drift",
+                    title = "Unpivot Other Columns + Захист від Schema Drift",
+                    subtitle = "Побач, чому жорсткий список місяців ламає оновлення 1 січня, а Table.UnpivotOtherColumns + MissingField.UseNull працюють роками.",
+                    xpReward = 50,
+                    type = TrackExerciseType.PQ_FOLDING_TRACER,
+                    pqTracer = PqFoldingTracerSpec(
+                        goal = "Перетворити широку матрицю з колонками 'Січ 2026'..'Груд 2026' на вузьку Fact-таблицю без падіння при додаванні 'Січ 2027'.",
+                        steps = listOf(
+                            PqFoldingStep(
+                                id = "pq_w2_1",
+                                stepName = "Крок 1: Table.SelectColumns(..., MissingField.UseNull)",
+                                mCode = "SafeCols = Table.SelectColumns(Raw, {\"Edrpou\", \"SKU\", \"Note\"}, MissingField.UseNull)",
+                                foldsToSql = false,
+                                rowsTransferred = "Захист від зниклої колонки 'Note' (не падає Refresh!)",
+                                explanation = "Коли бухгалтер видалив або перейменував необов'язкову колонку в Excel-файлі з папки, MissingField.UseNull підставляє null замість червоної помилки оновлення."
+                            ),
+                            PqFoldingStep(
+                                id = "pq_w2_2",
+                                stepName = "Крок 2: Table.UnpivotOtherColumns (Анпівот інших)",
+                                mCode = "LongFact = Table.UnpivotOtherColumns(WideBudget, {\"Edrpou\", \"SKU\"}, \"Month\", \"PlanUah\")",
+                                foldsToSql = false,
+                                rowsTransferred = "12 колонок місяців → 1 вузька колонка [Month] + [PlanUah]",
+                                explanation = "Фіксуючи лише ключі {\"Edrpou\", \"SKU\"}, будь-які нові місяці ('Січ 2027', 'Лют 2027') автоматично потрапляють у модель без правок M-коду та DAX!"
+                            ),
+                            PqFoldingStep(
+                                id = "pq_w2_3",
+                                stepName = "Крок 3: Явні типи даних + зв'язок із Dim_Date",
+                                mCode = "Typed = Table.TransformColumnTypes(LongFact, {{\"Edrpou\", type text}, {\"PlanUah\", Currency.Type}})",
+                                foldsToSql = false,
+                                rowsTransferred = "Готова Fact_Budget для схеми Зірка (1 → * з Dim_Date)",
+                                explanation = "Типізація після Unpivot зберігає провідні нулі ЄДРПОУ та зменшує обсяг RAM у VertiPaq завдяки високому стисненню вузької таблиці."
+                            )
+                        )
+                    )
+                ),
+                // Level 4 (Wave 2): Finance Audit — CVP, Account 91 Idle Capacity & Unit Economics LTV
+                TrackExercise(
+                    id = "excel_lvl2_cvp_unit_econ_audit",
+                    trackId = TRACK_PQ_EXCEL,
+                    level = 4,
+                    levelLabel = "Хвиля 2 · Рівень 4 · CVP & 91 & LTV",
+                    title = "Аудит моделі CFO: де сховали збиток LTV та простій рахунку 91?",
+                    subtitle = "Знайди рядок фінансової моделі, де LTV порахували від виручки замість маржинального доходу, приховавши спалення кешу.",
+                    xpReward = 55,
+                    type = TrackExerciseType.EXCEL_AUDIT_TRACER,
+                    excelTracer = ExcelAuditSpec(
+                        scenarioTitle = "Фінмодель E-commerce & Виробництво (Хвиля 2)",
+                        cells = listOf(
+                            ExcelAuditCell(
+                                ref = "B2",
+                                label = "Точка беззбитковості (CVP)",
+                                formula = "=FixedCosts / (Price - VarCost) = 600000 / (1000 - 600)",
+                                value = "1 500 шт ✅",
+                                isBug = false,
+                                explanation = "Коректно: маржинальний дохід на одиницю = 400 грн, отже для покриття 600 000 грн постійних витрат потрібно 1 500 шт."
+                            ),
+                            ExcelAuditCell(
+                                ref = "B3",
+                                label = "Рахунок 91 (простій цеху 40% за НП(С)БО 16)",
+                                formula = "=Fixed91 * (1 - ActualQty / NormalCapacity) → на 901 рахунок",
+                                value = "400 000 грн на 901 ✅",
+                                isBug = false,
+                                explanation = "Коректно: нерозподілені постійні ЗВВ від простою списуються прямо на собівартість реалізації (901), а не ховаються в залишках на складі (26)!"
+                            ),
+                            ExcelAuditCell(
+                                ref = "B4 (LTV / CAC)",
+                                label = "Окупність реклами (LTV / CAC)",
+                                formula = "=(AvgCheck * OrdersPerYear) / CAC = (2000 * 3) / 1500",
+                                value = "LTV/CAC = 4.0x ❌",
+                                isBug = true,
+                                explanation = "Зловлено! LTV пораховано від валової виручки (6 000 грн) без урахування маржинальності 20%! Реальний маржинальний LTV = 6 000 × 20% = 1 200 грн < CAC 1 500 грн (LTV/CAC = 0.8x — кожен клієнт приносить −300 грн збитку!)."
+                            )
+                        ),
+                        fixFormula = "LTV = (AvgCheck * Orders * ContributionMargin%)  // 6000 * 20% = 1200 грн → LTV/CAC = 0.8x (СТОП рекламі!)"
                     )
                 )
             )

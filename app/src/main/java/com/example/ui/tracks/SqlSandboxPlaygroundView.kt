@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.sandbox.SandboxResult
 import com.example.data.sandbox.SqlSandboxDatasets
 import com.example.data.sandbox.SqlSandboxEngine
+import com.example.i18n.tr
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.CodeTextStyle
@@ -107,7 +108,7 @@ fun SqlSandboxPlaygroundView(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "КРОК 1 · PREDICT (Вгадай ДО запуску)",
+                    text = tr("КРОК 1 · PREDICT (Вгадай ДО запуску)", "STEP 1 · PREDICT (Guess BEFORE running)"),
                     style = MaterialTheme.typography.labelSmall,
                     color = Amber400,
                     fontWeight = FontWeight.Bold
@@ -159,7 +160,7 @@ fun SqlSandboxPlaygroundView(
         ) {
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Схема локальної SQLite (${dataset.title})",
+                    text = tr("Схема локальної SQLite (${dataset.title})", "Local SQLite Schema (${dataset.title})"),
                     style = MaterialTheme.typography.labelSmall,
                     color = Sky300,
                     fontWeight = FontWeight.Bold
@@ -174,7 +175,7 @@ fun SqlSandboxPlaygroundView(
 
         // Modify task description
         Text(
-            text = "КРОК 2 · RUN & MODIFY: ${spec.modifyPrompt}",
+            text = "${tr("КРОК 2 · RUN & MODIFY", "STEP 2 · RUN & MODIFY")}: ${spec.modifyPrompt}",
             style = MaterialTheme.typography.bodySmall,
             color = Emerald400,
             fontWeight = FontWeight.Medium
@@ -300,12 +301,12 @@ fun SqlSandboxPlaygroundView(
             ) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
-                    contentDescription = "Виконати SQL",
+                    contentDescription = tr("Виконати SQL", "Run SQL"),
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isExecuting) "Виконую..." else "Виконати (Offline)",
+                    text = if (isExecuting) tr("Виконую...", "Running...") else tr("Виконати (Offline)", "Run (Offline)"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -322,11 +323,11 @@ fun SqlSandboxPlaygroundView(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Lightbulb,
-                    contentDescription = "Еталон",
+                    contentDescription = tr("Еталон", "Solution"),
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Еталон", style = MaterialTheme.typography.labelMedium)
+                Text(tr("Еталон", "Solution"), style = MaterialTheme.typography.labelMedium)
             }
         }
 
@@ -344,7 +345,7 @@ fun SqlSandboxPlaygroundView(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "ПІДКАЗКА ДІАЛЕКТУ T-SQL ↔ SQLITE",
+                            text = tr("ПІДКАЗКА ДІАЛЕКТУ T-SQL ↔ SQLITE", "T-SQL ↔ SQLITE DIALECT HINT"),
                             style = MaterialTheme.typography.labelSmall,
                             color = Amber400,
                             fontWeight = FontWeight.Bold
@@ -382,7 +383,10 @@ fun SqlSandboxPlaygroundView(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Результат: ${res.rowCount} рядк. · ${res.executionMs} мс",
+                                text = tr(
+                                    "Результат: ${res.rowCount} рядк. · ${res.executionMs} мс",
+                                    "Result: ${res.rowCount} rows · ${res.executionMs} ms"
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (missionPassed) Emerald400 else Sky300,
                                 fontWeight = FontWeight.Bold
@@ -391,13 +395,13 @@ fun SqlSandboxPlaygroundView(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         imageVector = Icons.Filled.CheckCircle,
-                                        contentDescription = "Місію виконано",
+                                        contentDescription = tr("Місію виконано", "Mission completed"),
                                         tint = Emerald400,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "Місію виконано!",
+                                        text = tr("Місію виконано!", "Mission complete!"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = Emerald400,
                                         fontWeight = FontWeight.Bold
@@ -461,7 +465,7 @@ fun SqlSandboxPlaygroundView(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = res.errorMessage ?: "Помилка виконання SQL",
+                        text = res.errorMessage ?: tr("Помилка виконання SQL", "SQL execution error"),
                         style = MaterialTheme.typography.bodySmall,
                         color = Rose300,
                         modifier = Modifier.padding(12.dp)
@@ -482,11 +486,11 @@ fun SqlSandboxPlaygroundView(
         ) {
             Icon(
                 imageVector = Icons.Filled.AutoAwesome,
-                contentDescription = "Розібрати з ШІ-ментором",
+                contentDescription = tr("Розібрати з ШІ-ментором", "Debug with AI Mentor"),
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Розібрати мій SQL у ШІ-ментора")
+            Text(tr("Розібрати мій SQL у ШІ-ментора", "Review my SQL with AI Mentor"))
         }
     }
 }

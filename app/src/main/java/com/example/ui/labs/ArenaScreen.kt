@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Policy
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.i18n.tr
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.Emerald400
@@ -87,16 +89,22 @@ fun ArenaScreen(
     val detectiveSolvedCount = detectiveMissionIds.count { it in completedLabMissions }
     val detectiveTotalCount = detectiveMissionIds.size
 
+    val wave2MissionIds = WAVE2_MASTER_MISSIONS.map { it.id }
+    val wave2SolvedCount = wave2MissionIds.count { it in completedLabMissions }
+    val wave2TotalCount = wave2MissionIds.size
+
     val totalSolvedCount = joinXraySolvedCount +
         queryFoldingSolvedCount +
         cfoSolvedCount +
         powerBiSolvedCount +
-        detectiveSolvedCount
+        detectiveSolvedCount +
+        wave2SolvedCount
     val totalPlayableMissions = joinXrayTotalCount +
         queryFoldingTotalCount +
         cfoTotalCount +
         powerBiTotalCount +
-        detectiveTotalCount
+        detectiveTotalCount +
+        wave2TotalCount
     val allPlayableSolved = totalSolvedCount == totalPlayableMissions
 
     Column(
@@ -145,7 +153,7 @@ fun ArenaScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.SportsEsports,
-                                contentDescription = "Арена візуальних тренажерів",
+                                contentDescription = tr("Арена візуальних тренажерів", "Visual Trainers Arena"),
                                 tint = Sky400,
                                 modifier = Modifier
                                     .padding(7.dp)
@@ -154,13 +162,13 @@ fun ArenaScreen(
                         }
                         Column {
                             Text(
-                                text = "ВІЗУАЛЬНІ ТРЕНАЖЕРИ",
+                                text = tr("ВІЗУАЛЬНІ ТРЕНАЖЕРИ", "VISUAL SIMULATORS"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Sky300,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Арена FinData",
+                                text = tr("Арена FinData", "FinData Arena"),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = TextPrimary
                             )
@@ -176,7 +184,7 @@ fun ArenaScreen(
                         )
                     ) {
                         Text(
-                            text = "$totalSolvedCount/$totalPlayableMissions місій",
+                            text = tr("$totalSolvedCount/$totalPlayableMissions місій", "$totalSolvedCount/$totalPlayableMissions missions"),
                             style = MaterialTheme.typography.labelMedium,
                             color = if (allPlayableSolved) Emerald400 else Sky300,
                             fontWeight = FontWeight.Bold,
@@ -186,7 +194,10 @@ fun ArenaScreen(
                 }
 
                 Text(
-                    text = "Нуль набору коду з клавіатури — усі 5 тренажерів Арени відкрито! Тисни перемикачі, крути повзунки та свайпай пастки ШІ.",
+                    text = tr(
+                        "Нуль набору коду з клавіатури — усі 6 тренажерів Арени (Хвиля 1 + Хвиля 2) відкрито! Тисни перемикачі, крути повзунки та свайпай пастки ШІ.",
+                        "Zero keyboard typing — all 6 Arena simulators (Wave 1 + Wave 2) are unlocked! Toggle switches, tune sliders, and swipe through AI traps."
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -209,13 +220,16 @@ fun ArenaScreen(
                         if (allPlayableSolved) {
                             Icon(
                                 imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = "Усі місії Арени пройдено",
+                                contentDescription = tr("Усі місії Арени пройдено", "All Arena missions completed"),
                                 tint = Emerald400,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
                         Text(
-                            text = "Пройдено місій Арени: $totalSolvedCount / $totalPlayableMissions",
+                            text = tr(
+                                "Пройдено місій Арени: $totalSolvedCount / $totalPlayableMissions",
+                                "Arena Missions Cleared: $totalSolvedCount / $totalPlayableMissions"
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                             color = if (allPlayableSolved) Emerald400 else Sky300,
                             fontWeight = FontWeight.Bold
@@ -227,10 +241,13 @@ fun ArenaScreen(
 
         // Lab #1 — PLAYABLE NOW
         PlayableLabCard(
-            labTag = "ЛАБ #1 · ГРАТИ ЗАРАЗ",
+            labTag = tr("ЛАБ #1 · ГРАТИ ЗАРАЗ", "LAB #1 · PLAY NOW"),
             techTag = "T-SQL",
-            title = "JOIN-Рентген",
-            subtitle = "Побач очима, як JOIN множить рядки та губить NULL",
+            title = tr("JOIN-Рентген", "JOIN X-Ray"),
+            subtitle = tr(
+                "Побач очима, як JOIN множить рядки та губить NULL",
+                "See visually how JOIN multiplies rows and drops NULLs"
+            ),
             icon = Icons.Filled.TableChart,
             previewChips = listOf(
                 Triple("#101 PAID", Sky400, SkyContainer),
@@ -239,7 +256,7 @@ fun ArenaScreen(
             ),
             solvedCount = joinXraySolvedCount,
             totalCount = joinXrayTotalCount,
-            ctaLabel = "Запустити JOIN-Рентген (+130 XP)",
+            ctaLabel = tr("Запустити JOIN-Рентген (+130 XP)", "Launch JOIN X-Ray (+130 XP)"),
             cardTestTag = "arena_lab_join_xray",
             badgeTestTag = "join_xray_progress_badge",
             onClick = { onOpenLab(LAB_ID_JOIN_XRAY) }
@@ -247,19 +264,22 @@ fun ArenaScreen(
 
         // Lab #2 — PLAYABLE NOW
         PlayableLabCard(
-            labTag = "ЛАБ #2 · ГРАТИ ЗАРАЗ",
+            labTag = tr("ЛАБ #2 · ГРАТИ ЗАРАЗ", "LAB #2 · PLAY NOW"),
             techTag = "Power Query",
-            title = "Труба Query Folding",
-            subtitle = "Рухай кроки Power Query, щоб зберегти зелений потік SQL і врятувати ЄДРПОУ",
+            title = tr("Труба Query Folding", "Query Folding Pipe"),
+            subtitle = tr(
+                "Рухай кроки Power Query, щоб зберегти зелений потік SQL і врятувати ЄДРПОУ",
+                "Reorder Power Query steps to keep green SQL folding and preserve leading zeros"
+            ),
             icon = Icons.Filled.AccountTree,
             previewChips = listOf(
                 Triple("Native Query: ON", Emerald400, EmeraldContainer),
-                Triple("ЄДРПОУ 00131564", Sky400, SkyContainer),
+                Triple(tr("ЄДРПОУ 00131564", "Tax ID 00131564"), Sky400, SkyContainer),
                 Triple("RangeStart", Amber400, AmberContainer)
             ),
             solvedCount = queryFoldingSolvedCount,
             totalCount = queryFoldingTotalCount,
-            ctaLabel = "Запустити Трубу Query Folding (+135 XP)",
+            ctaLabel = tr("Запустити Трубу Query Folding (+135 XP)", "Launch Query Folding Pipe (+135 XP)"),
             cardTestTag = "arena_lab_query_folding",
             badgeTestTag = "query_folding_progress_badge",
             onClick = { onOpenLab(LAB_ID_QUERY_FOLDING) }
@@ -267,19 +287,22 @@ fun ArenaScreen(
 
         // Lab #3 — PLAYABLE NOW
         PlayableLabCard(
-            labTag = "ЛАБ #3 · ГРАТИ ЗАРАЗ",
-            techTag = "Фінанси",
-            title = "Пульт CFO & 3 Звіти",
-            subtitle = "Крути повзунки знижок, FIFO та CCC і розкладай ПДВ по 3 звітах",
+            labTag = tr("ЛАБ #3 · ГРАТИ ЗАРАЗ", "LAB #3 · PLAY NOW"),
+            techTag = tr("Фінанси", "Finance"),
+            title = tr("Пульт CFO & 3 Звіти", "CFO Desk & 3 Statements"),
+            subtitle = tr(
+                "Крути повзунки знижок, FIFO та CCC і розкладай ПДВ по 3 звітах",
+                "Tune discount, FIFO, and CCC sliders and map VAT across 3 financial statements"
+            ),
             icon = Icons.Filled.Tune,
             previewChips = listOf(
-                Triple("ПДВ 1/6", Sky400, SkyContainer),
-                Triple("Знижка 20%", Amber400, AmberContainer),
+                Triple(tr("ПДВ 1/6", "VAT 1/6"), Sky400, SkyContainer),
+                Triple(tr("Знижка 20%", "Discount 20%"), Amber400, AmberContainer),
                 Triple("FIFO · CCC", Emerald400, EmeraldContainer)
             ),
             solvedCount = cfoSolvedCount,
             totalCount = cfoTotalCount,
-            ctaLabel = "Запустити Пульт CFO (+180 XP)",
+            ctaLabel = tr("Запустити Пульт CFO (+180 XP)", "Launch CFO Desk (+180 XP)"),
             cardTestTag = "arena_lab_cfo_simulator",
             badgeTestTag = "cfo_simulator_progress_badge",
             onClick = { onOpenLab(LAB_ID_CFO_SIMULATOR) }
@@ -287,19 +310,22 @@ fun ArenaScreen(
 
         // Lab #4 — PLAYABLE NOW
         PlayableLabCard(
-            labTag = "ЛАБ #4 · ГРАТИ ЗАРАЗ",
+            labTag = tr("ЛАБ #4 · ГРАТИ ЗАРАЗ", "LAB #4 · PLAY NOW"),
             techTag = "Power BI",
-            title = "Зірка + Окуляри DAX",
-            subtitle = "Збери чисту схему 'Зірка' на канвасі та побач очима, чому Total у DAX бреше",
+            title = tr("Зірка + Окуляри DAX", "Star Schema + DAX Lens"),
+            subtitle = tr(
+                "Збери чисту схему 'Зірка' на канвасі та побач очима, чому Total у DAX бреше",
+                "Build a clean Star Schema on canvas and see visually why DAX matrix totals lie"
+            ),
             icon = Icons.Filled.Hub,
             previewChips = listOf(
-                Triple("1 → * Зірка", Sky400, SkyContainer),
+                Triple(tr("1 → * Зірка", "1 → * Star"), Sky400, SkyContainer),
                 Triple("SUMX Total", Emerald400, EmeraldContainer),
-                Triple("DIVIDE · 0,15с", Amber400, AmberContainer)
+                Triple(tr("DIVIDE · 0,15с", "DIVIDE · 0.15s"), Amber400, AmberContainer)
             ),
             solvedCount = powerBiSolvedCount,
             totalCount = powerBiTotalCount,
-            ctaLabel = "Запустити Зірку + DAX (+145 XP)",
+            ctaLabel = tr("Запустити Зірку + DAX (+145 XP)", "Launch Star + DAX (+145 XP)"),
             cardTestTag = "arena_lab_star_schema_dax",
             badgeTestTag = "star_schema_dax_progress_badge",
             onClick = { onOpenLab(LAB_ID_POWER_BI_STAR_DAX) }
@@ -307,22 +333,48 @@ fun ArenaScreen(
 
         // Lab #5 — PLAYABLE NOW (All 5 Arena Labs Unlocked!)
         PlayableLabCard(
-            labTag = "ЛАБ #5 · ГРАТИ ЗАРАЗ",
-            techTag = "1С / Бліц",
-            title = "Дата-Детектив 1С & Свайп-Бліц",
-            subtitle = "Розслідуй баги 1С/BAS у сирій базі та прожени 60-сек радар пасток ШІ",
+            labTag = tr("ЛАБ #5 · ГРАТИ ЗАРАЗ", "LAB #5 · PLAY NOW"),
+            techTag = tr("1С / Бліц", "1C / Blitz"),
+            title = tr("Дата-Детектив 1С & Свайп-Бліц", "1C Date Detective & Swipe Blitz"),
+            subtitle = tr(
+                "Розслідуй баги 1С/BAS у сирій базі та прожени 60-сек радар пасток ШІ",
+                "Investigate raw 1C/BAS database bugs and run the 60-sec AI trap radar"
+            ),
             icon = Icons.Filled.Policy,
             previewChips = listOf(
                 Triple("_YearOffset", Sky400, SkyContainer),
-                Triple("Lookback 45д", Emerald400, EmeraldContainer),
-                Triple("60с Бліц", Amber400, AmberContainer)
+                Triple(tr("Lookback 45д", "Lookback 45d"), Emerald400, EmeraldContainer),
+                Triple(tr("60с Бліц", "60s Blitz"), Amber400, AmberContainer)
             ),
             solvedCount = detectiveSolvedCount,
             totalCount = detectiveTotalCount,
-            ctaLabel = "Запустити Детектив 1С & Бліц (+150 XP)",
+            ctaLabel = tr("Запустити Детектив 1С & Бліц (+150 XP)", "Launch 1C Detective & Blitz (+150 XP)"),
             cardTestTag = "arena_lab_date_detective_1c",
             badgeTestTag = "date_detective_1c_progress_badge",
             onClick = { onOpenLab(LAB_ID_DETECTIVE_BLITZ) }
+        )
+
+        // Lab #6 — Wave 2 Master Lab (PLAYABLE NOW)
+        PlayableLabCard(
+            labTag = tr("ЛАБ #6 · ХВИЛЯ 2 NEW", "LAB #6 · WAVE 2 NEW"),
+            techTag = tr("SQL / CVP / LTV", "SQL / CVP / LTV"),
+            title = tr("Про-Пульт Хвилі 2 (Вікна · 91 · LTV)", "Wave 2 Pro Desk (Windows · 91 · LTV)"),
+            subtitle = tr(
+                "Приборкай стрибок ROWS vs RANGE, спиши простій 91 рахунку за НП(С)БО 16 та очисти LTV/CAC і KEEPFILTERS",
+                "Fix ROWS vs RANGE jumps, split Account 91 idle capacity under NP(S)BO 16, and audit LTV/CAC & KEEPFILTERS"
+            ),
+            icon = Icons.Filled.AutoAwesome,
+            previewChips = listOf(
+                Triple("ROWS vs RANGE", Sky400, SkyContainer),
+                Triple(tr("91 → 901 Простій", "91 → 901 Idle"), Emerald400, EmeraldContainer),
+                Triple("LTV · KEEPFILTERS", Amber400, AmberContainer)
+            ),
+            solvedCount = wave2SolvedCount,
+            totalCount = wave2TotalCount,
+            ctaLabel = tr("Запустити Про-Пульт Хвилі 2 (+165 XP)", "Launch Wave 2 Pro Desk (+165 XP)"),
+            cardTestTag = "arena_lab_wave2_master",
+            badgeTestTag = "wave2_master_progress_badge",
+            onClick = { onOpenLab(LAB_ID_WAVE2_MASTER) }
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -413,13 +465,13 @@ private fun PlayableLabCard(
                         if (allDone) {
                             Icon(
                                 imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = "Усі місії пройдено",
+                                contentDescription = tr("Усі місії пройдено", "All missions completed"),
                                 tint = Emerald400,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
                         Text(
-                            text = "$solvedCount/$totalCount місій",
+                            text = tr("$solvedCount/$totalCount місій", "$solvedCount/$totalCount missions"),
                             style = MaterialTheme.typography.labelMedium,
                             color = if (allDone) Emerald400 else TextPrimary,
                             fontWeight = FontWeight.SemiBold
@@ -501,7 +553,14 @@ private fun PlayableLabCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (allDone) "Зіграти ще раз (усі $totalCount місії пройдено)" else ctaLabel,
+                        text = if (allDone) {
+                            tr(
+                                "Зіграти ще раз (усі $totalCount місії пройдено)",
+                                "Play again (all $totalCount missions cleared)"
+                            )
+                        } else {
+                            ctaLabel
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         color = if (allDone) Emerald400 else OnSky,
                         fontWeight = FontWeight.Bold

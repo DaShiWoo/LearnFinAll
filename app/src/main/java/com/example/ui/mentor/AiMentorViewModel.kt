@@ -14,6 +14,7 @@ import com.example.data.mentor.MentorResponseDto
 import com.example.data.mentor.OneTapFsrsCardDto
 import com.example.data.rag.RagChunkHit
 import com.example.data.repository.FinDataRepository
+import com.example.settings.AppLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,7 +78,8 @@ class AiMentorViewModel(application: Application) : AndroidViewModel(application
     private val finDataRepository = FinDataRepository(
         database = database,
         assetManager = application.assets,
-        labsPrefs = application.getSharedPreferences(FinDataRepository.LABS_PREFS_NAME, Context.MODE_PRIVATE)
+        labsPrefs = application.getSharedPreferences(FinDataRepository.LABS_PREFS_NAME, Context.MODE_PRIVATE),
+        packsPrefs = application.getSharedPreferences(FinDataRepository.PACKS_PREFS_NAME, Context.MODE_PRIVATE)
     )
 
     private val localState = MutableStateFlow(MentorLocalState())
@@ -159,16 +161,19 @@ class AiMentorViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun sendPrompt(overridePrompt: String? = null) {
+    fun sendPrompt(overridePrompt: String? = null, language: AppLanguage = AppLanguage.UK) {
         val prompt = (overridePrompt ?: localState.value.inputText).trim()
         if (prompt.isBlank()) return
         val grounding = localState.value.useGoogleGrounding
+        val isEn = language == AppLanguage.EN
 
         localState.update {
             it.copy(
                 inputText = "",
                 offlineRagHits = emptyList(),
-                requestState = MentorRequestState.Loading("Підготовка запиту до Gemini...")
+                requestState = MentorRequestState.Loading(
+                    if (isEn) "Preparing Gemini request..." else "Підготовка запиту до Gemini..."
+                )
             )
         }
 
@@ -178,6 +183,7 @@ class AiMentorViewModel(application: Application) : AndroidViewModel(application
                     sessionId = DEFAULT_SESSION_ID,
                     rawPrompt = prompt,
                     useGoogleGrounding = grounding,
+                    language = language,
                     onStatusUpdate = { status ->
                         localState.update { state ->
                             if (state.requestState is MentorRequestState.Loading) {
@@ -194,7 +200,11 @@ class AiMentorViewModel(application: Application) : AndroidViewModel(application
                 localState.update {
                     it.copy(
                         requestState = MentorRequestState.Error(
-                            "Час очікування Gemini вичерпано. Перевір інтернет або скористайся кнопкою «Офлайн база»."
+                            if (isEn) {
+                                "Gemini request timed out. Check your internet connection or use \"Offline Base\"."
+                            } else {
+                                "Час очікування Gemini вичерпано. Перевір інтернет або скористайся кнопкою «Офлайн база»."
+                            }
                         )
                     )
                 }
@@ -205,7 +215,11 @@ class AiMentorViewModel(application: Application) : AndroidViewModel(application
                 localState.update {
                     it.copy(
                         requestState = MentorRequestState.Error(
-                            e.localizedMessage ?: "Помилка запиту до Firebase AI Logic."
+                            e.localizedMessage ?: if (isEn) {
+                                "Firebase AI Logic request error."
+                            } else {
+                                "Помилка запиту до Firebase AI Logic."
+                            }
                         )
                     )
                 }

@@ -1,19 +1,50 @@
+# Gradle & Kotlin build caches
+.gradle/
+.kotlin/
+**/build/
+/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+.navigation/
+
+# Local environment, secrets & signing keystores
+local.properties
+.env
+.env.local
+.env.*.local
+*.jks
+*.keystore
+!debug.keystore.base64
+debug.keystore
+
+# Compiled Android artifacts & logs
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.log
+*.hprof
+proguard/
+
+# IntelliJ IDEA / Android Studio local metadata
 *.iml
-.gradle
-.kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
+/.idea/caches/
+/.idea/libraries/
 /.idea/modules.xml
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
+/.idea/deploymentTargetDropDown.xml
+/.idea/shelf/
+/.idea/tasks.xml
+/.idea/usage.statistics.xml
+/.idea/compiler.xml
+
+# OS & preview artifacts
 .DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
-.env
-debug.keystore
+Thumbs.db
+*.tmp
+*.bak
 .android-preview/

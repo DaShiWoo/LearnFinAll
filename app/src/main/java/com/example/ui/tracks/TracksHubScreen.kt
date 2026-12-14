@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.local.TrackExerciseProgressEntity
+import com.example.i18n.tr
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.CodeTextStyle
@@ -108,12 +109,12 @@ fun TracksHubScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Назад до треків",
+                        contentDescription = tr("Назад до треків", "Back to tracks"),
                         tint = Sky400,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "${exercise.levelLabel} · Назад до треків",
+                        text = "${exercise.levelLabel} · ${tr("Назад до треків", "Back to tracks")}",
                         style = MaterialTheme.typography.labelLarge,
                         color = Sky300
                     )
@@ -270,19 +271,22 @@ fun TracksHubScreen(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Terminal,
-                    contentDescription = "Треки кодування",
+                    contentDescription = tr("Треки кодування", "Coding tracks"),
                     tint = Sky400,
                     modifier = Modifier.size(28.dp)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = "Прогресивні треки кодування",
+                        text = tr("Прогресивні треки кодування", "Progressive Coding Tracks"),
                         style = MaterialTheme.typography.titleMedium,
                         color = TextPrimary,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Від читання 30-рядкового CTE 1С та 2D Parsons-блоків до живої офлайн SQLite-пісочниці, DAX і Power Query.",
+                        text = tr(
+                            "Від читання 30-рядкового CTE 1С та 2D Parsons-блоків до живої офлайн SQLite-пісочниці, DAX і Power Query.",
+                            "From reading 30-line 1C CTEs and 2D Parsons blocks to live offline SQLite sandbox, DAX, and Power Query."
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -359,7 +363,7 @@ fun TracksHubScreen(
                             ) {
                                 Icon(
                                     imageVector = if (isDone) Icons.Filled.CheckCircle else Icons.Filled.Code,
-                                    contentDescription = if (isDone) "Виконано" else "Вправа",
+                                    contentDescription = if (isDone) tr("Виконано", "Completed") else tr("Вправа", "Exercise"),
                                     tint = if (isDone) Emerald400 else Sky400,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -466,12 +470,12 @@ private fun DaxContextTracerView(
                     color = Amber400
                 )
                 Text(
-                    text = "Обчислення: ${step.formulaEvaluation}",
+                    text = "${tr("Обчислення", "Evaluation")}: ${step.formulaEvaluation}",
                     style = CodeTextStyle,
                     color = TextPrimary
                 )
                 Text(
-                    text = "Результат: ${step.resultBadge}",
+                    text = "${tr("Результат", "Result")}: ${step.resultBadge}",
                     style = MaterialTheme.typography.titleSmall,
                     color = if (step.isBug) Rose300 else Emerald400,
                     fontWeight = FontWeight.Bold
@@ -495,7 +499,7 @@ private fun DaxContextTracerView(
         ) {
             Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Запитати ШІ-ментора про Context Transition")
+            Text(tr("Запитати ШІ-ментора про Context Transition", "Ask AI Mentor about Context Transition"))
         }
     }
 }
@@ -546,7 +550,7 @@ private fun PqFoldingTracerView(
                             color = if (step.foldsToSql) EmeraldContainer else AmberContainer
                         ) {
                             Text(
-                                text = if (step.foldsToSql) "SQL Fold ✅" else "Локально ⚡",
+                                text = if (step.foldsToSql) "SQL Fold ✅" else tr("Локально ⚡", "Local ⚡"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (step.foldsToSql) Emerald400 else Amber400,
                                 fontWeight = FontWeight.Bold,
@@ -559,7 +563,11 @@ private fun PqFoldingTracerView(
                     if (opened) {
                         Text(text = step.explanation, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     } else {
-                        Text(text = "Тапни, щоб розкрити пояснення кроку", style = MaterialTheme.typography.labelSmall, color = Sky400)
+                        Text(
+                            text = tr("Тапни, щоб розкрити пояснення кроку", "Tap to reveal step explanation"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Sky400
+                        )
                     }
                 }
             }
@@ -640,7 +648,12 @@ private fun ExcelAuditTracerView(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Правильна формула Excel:", style = MaterialTheme.typography.labelSmall, color = Emerald400, fontWeight = FontWeight.Bold)
+                    Text(
+                        tr("Правильна формула Excel:", "Correct Excel formula:"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Emerald400,
+                        fontWeight = FontWeight.Bold
+                    )
                     Text(spec.fixFormula, style = CodeTextStyle, color = TextPrimary)
                 }
             }

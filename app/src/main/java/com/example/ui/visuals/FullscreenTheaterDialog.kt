@@ -70,6 +70,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.VisualSpec
 import com.example.data.model.VisualStep
+import com.example.i18n.tr
+import com.example.settings.LocalAppSettings
 import com.example.ui.scaling.VectorScaledViewport
 import com.example.ui.scaling.ViewportScaleCalculator
 import com.example.ui.theme.Amber400
@@ -120,6 +122,7 @@ internal fun FullscreenTheaterDialog(
     onDismiss: () -> Unit,
     onSelectScene: (Int, Boolean) -> Unit
 ) {
+    val appSettings = LocalAppSettings.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -127,8 +130,11 @@ internal fun FullscreenTheaterDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        // Re-provide the one-time calibrated vector density inside the separate Dialog Window
-        VectorScaledViewport {
+        // Re-provide the calibrated vector density + user scale inside the separate Dialog Window
+        VectorScaledViewport(
+            uiScaleMultiplier = appSettings.uiScaleMultiplier,
+            fontScaleMultiplier = appSettings.fontScaleMultiplier
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -426,9 +432,9 @@ private fun FullscreenHeaderBar(
     onClose: () -> Unit
 ) {
     val engineTag = when (renderMode) {
-        VisualRenderMode.INTERACTIVE_CANVAS -> "ПОЛОТНО"
-        VisualRenderMode.NATIVE_ACTOR_2D -> "2D-СЦЕНА"
-        VisualRenderMode.DATA_BREAKDOWN -> "ЦИФРИ"
+        VisualRenderMode.INTERACTIVE_CANVAS -> tr("ПОЛОТНО", "CANVAS")
+        VisualRenderMode.NATIVE_ACTOR_2D -> tr("2D-СЦЕНА", "2D STAGE")
+        VisualRenderMode.DATA_BREAKDOWN -> tr("ЦИФРИ", "NUMBERS")
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -483,7 +489,7 @@ private fun FullscreenHeaderBar(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Filled.CloseFullscreen,
-                    contentDescription = "Згорнути кіно-режим",
+                    contentDescription = tr("Згорнути кіно-режим", "Exit fullscreen"),
                     tint = TextPrimary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -506,7 +512,7 @@ private fun FullscreenModeSwitcher(
     ) {
         if (canvasAvailable) {
             EngineModeChip(
-                label = "Полотно",
+                label = tr("Полотно", "Canvas"),
                 icon = Icons.Filled.AutoAwesome,
                 selected = renderMode == VisualRenderMode.INTERACTIVE_CANVAS,
                 onClick = { onSelectRenderMode(VisualRenderMode.INTERACTIVE_CANVAS) },
@@ -516,7 +522,7 @@ private fun FullscreenModeSwitcher(
             )
         }
         EngineModeChip(
-            label = "2D-Сцена",
+            label = tr("2D-Сцена", "2D Stage"),
             icon = Icons.Filled.Hub,
             selected = renderMode == VisualRenderMode.NATIVE_ACTOR_2D,
             onClick = { onSelectRenderMode(VisualRenderMode.NATIVE_ACTOR_2D) },
@@ -526,7 +532,7 @@ private fun FullscreenModeSwitcher(
         )
         if (showDataBreakdownTab) {
             EngineModeChip(
-                label = "Цифри",
+                label = tr("Цифри", "Numbers"),
                 icon = Icons.Filled.ViewAgenda,
                 selected = renderMode == VisualRenderMode.DATA_BREAKDOWN,
                 onClick = { onSelectRenderMode(VisualRenderMode.DATA_BREAKDOWN) },
@@ -626,7 +632,7 @@ private fun FullscreenStageViewport(
                                 border = BorderStroke(1.dp, Slate700)
                             ) {
                                 Text(
-                                    text = step.label.ifBlank { "Сцена ${step.stepNo}" },
+                                    text = step.label.ifBlank { tr("Сцена ${step.stepNo}", "Scene ${step.stepNo}") },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = TextPrimary,
                                     fontWeight = FontWeight.SemiBold,
@@ -775,16 +781,16 @@ private fun FullscreenControlDock(
                         isAtEndPaused -> Icons.Filled.Replay
                         else -> Icons.Filled.PlayArrow
                     },
-                    contentDescription = if (isPlaying) "Пауза" else "Відтворити",
+                    contentDescription = if (isPlaying) tr("Пауза", "Pause") else tr("Відтворити", "Play"),
                     tint = if (isPlaying) Sky300 else Emerald400,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = when {
-                        isPlaying -> "Пауза"
-                        isAtEndPaused -> "Знову"
-                        else -> "Грати"
+                        isPlaying -> tr("Пауза", "Pause")
+                        isAtEndPaused -> tr("Знову", "Replay")
+                        else -> tr("Грати", "Play")
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = if (isPlaying) Sky300 else Emerald400,
@@ -815,13 +821,13 @@ private fun FullscreenControlDock(
             ) {
                 Icon(
                     imageVector = if (voiceEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                    contentDescription = if (voiceEnabled) "Вимкнути озвучку" else "Увімкнути озвучку",
+                    contentDescription = if (voiceEnabled) tr("Вимкнути озвучку", "Mute voiceover") else tr("Увімкнути озвучку", "Enable voiceover"),
                     tint = if (voiceEnabled) Emerald400 else TextSecondary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = if (voiceEnabled) "Озвучка" else "Звук",
+                    text = if (voiceEnabled) tr("Озвучка", "Voice") else tr("Звук", "Muted"),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (voiceEnabled) Emerald400 else TextSecondary,
                     fontWeight = FontWeight.SemiBold,
@@ -843,7 +849,7 @@ private fun FullscreenControlDock(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = if (musicEnabled) Icons.Filled.MusicNote else Icons.Filled.MusicOff,
-                    contentDescription = if (musicEnabled) "Вимкнути фонову музику" else "Увімкнути фонову музику",
+                    contentDescription = if (musicEnabled) tr("Вимкнути фонову музику", "Mute music") else tr("Увімкнути фонову музику", "Enable music"),
                     tint = if (musicEnabled) Sky300 else TextMuted,
                     modifier = Modifier.size(16.dp)
                 )
@@ -901,7 +907,7 @@ private fun FullscreenSceneStepper(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = "Попередня сцена",
+                    contentDescription = tr("Попередня сцена", "Previous scene"),
                     tint = if (safeIndex > 0) TextPrimary else TextMuted.copy(alpha = 0.35f),
                     modifier = Modifier.size(18.dp)
                 )
@@ -956,7 +962,7 @@ private fun FullscreenSceneStepper(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "Наступна сцена",
+                    contentDescription = tr("Наступна сцена", "Next scene"),
                     tint = if (safeIndex < steps.lastIndex) TextPrimary else TextMuted.copy(alpha = 0.35f),
                     modifier = Modifier.size(18.dp)
                 )

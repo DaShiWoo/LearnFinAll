@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.update.UpdateLockState
 import com.example.data.update.UpdateUrlValidator
+import com.example.i18n.tr
 import com.example.ui.theme.Amber400
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.Sky300
@@ -117,14 +118,14 @@ fun UpdateRequiredScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.SystemUpdate,
-                        contentDescription = "Потрібне оновлення",
+                        contentDescription = tr("Потрібне оновлення", "Update Required"),
                         tint = Sky400,
                         modifier = Modifier.size(36.dp)
                     )
                 }
 
                 Text(
-                    text = "Потрібне оновлення",
+                    text = tr("Потрібне оновлення", "Update Required"),
                     style = MaterialTheme.typography.headlineSmall,
                     color = TextPrimary,
                     fontWeight = FontWeight.Bold,
@@ -132,7 +133,10 @@ fun UpdateRequiredScreen(
                 )
 
                 Text(
-                    text = "Доступна нова версія FinData Gym (${state.requiredVersionName}). Щоб продовжити роботу з додатком, будь ласка, встановіть оновлення.",
+                    text = tr(
+                        "Доступна нова версія FinData Gym (${state.requiredVersionName}). Щоб продовжити роботу з додатком, будь ласка, встановіть оновлення.",
+                        "A new version of FinData Gym (${state.requiredVersionName}) is available. Please install the update to continue using the app."
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                     textAlign = TextAlign.Center
@@ -154,7 +158,7 @@ fun UpdateRequiredScreen(
                     ) {
                         Column {
                             Text(
-                                text = "Поточна версія",
+                                text = tr("Поточна версія", "Current Version"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextMuted
                             )
@@ -167,7 +171,7 @@ fun UpdateRequiredScreen(
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "Обов’язкова версія",
+                                text = tr("Обов’язкова версія", "Required Version"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextMuted
                             )
@@ -193,7 +197,7 @@ fun UpdateRequiredScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Що нового:",
+                                text = tr("Що нового:", "What's New:"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Sky300,
                                 fontWeight = FontWeight.Bold
@@ -223,12 +227,15 @@ fun UpdateRequiredScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.CloudOff,
-                                contentDescription = "Немає інтернету",
+                                contentDescription = tr("Немає інтернету", "No internet"),
                                 tint = Amber400,
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = "Оновлення було виявлено раніше. Увімкніть інтернет, щоб оновити додаток і розблокувати доступ.",
+                                text = tr(
+                                    "Оновлення було виявлено раніше. Увімкніть інтернет, щоб оновити додаток і розблокувати доступ.",
+                                    "An update was detected earlier. Connect to the internet to update the app and unlock access."
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextPrimary
                             )
@@ -271,7 +278,7 @@ fun UpdateRequiredScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Оновити додаток",
+                        text = tr("Оновити додаток", "Update App"),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -303,7 +310,7 @@ fun UpdateRequiredScreen(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (state.isChecking) "Перевіряємо..." else "Перевірити ще раз",
+                        text = if (state.isChecking) tr("Перевіряємо...", "Checking...") else tr("Перевірити ще раз", "Check Again"),
                         style = MaterialTheme.typography.labelLarge,
                         color = TextPrimary
                     )

@@ -90,11 +90,19 @@ import com.example.ui.labs.LAB_ID_DETECTIVE_BLITZ
 import com.example.ui.labs.LAB_ID_JOIN_XRAY
 import com.example.ui.labs.LAB_ID_POWER_BI_STAR_DAX
 import com.example.ui.labs.LAB_ID_QUERY_FOLDING
+import com.example.ui.labs.LAB_ID_WAVE2_MASTER
 import com.example.ui.labs.PowerBiStarDaxLabScreen
 import com.example.ui.labs.QueryFoldingLabScreen
+import com.example.ui.labs.Wave2MasterLabScreen
 import com.example.ui.mentor.AiMentorScreen
+import com.example.settings.AppLanguage
+import com.example.settings.AppSettingsManager
+import com.example.settings.LocalAppLanguage
+import com.example.settings.LocalAppSettings
+import com.example.settings.LocalAppSettingsManager
 import com.example.ui.screens.AiAuditContent
 import com.example.ui.screens.LibraryImportScreen
+import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TodayScreen
 import com.example.ui.scaling.AndroidViewportPixelMeasurer
 import com.example.ui.scaling.LocalViewportMetrics
@@ -128,10 +136,48 @@ class MainActivity : ComponentActivity() {
         ViewportCalibrationManager(SharedPrefsViewportProfileStorage(this))
             .resolveProfile(AndroidViewportPixelMeasurer.measure(this))
 
+        val settingsManager = AppSettingsManager(this)
+
         setContent {
-            VectorScaledViewport {
-                FinDataGymTheme {
-                    FinDataApp()
+            val appSettings by settingsManager.settings.collectAsStateWithLifecycle()
+            var recalibrationNonce by remember { mutableStateOf(0) }
+
+            LaunchedEffect(appSettings.themeMode.isLight) {
+                val barStyle = if (appSettings.themeMode.isLight) {
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                } else {
+                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                }
+                enableEdgeToEdge(
+                    statusBarStyle = barStyle,
+                    navigationBarStyle = barStyle
+                )
+            }
+
+            VectorScaledViewport(
+                uiScaleMultiplier = appSettings.uiScaleMultiplier,
+                fontScaleMultiplier = appSettings.fontScaleMultiplier,
+                recalibrationNonce = recalibrationNonce
+            ) {
+                FinDataGymTheme(
+                    themeMode = appSettings.themeMode,
+                    accentColor = appSettings.accentColor,
+                    fontFamily = appSettings.fontFamily,
+                    cornerStyle = appSettings.cornerStyle
+                ) {
+                    CompositionLocalProvider(
+                        LocalAppSettings provides appSettings,
+                        LocalAppLanguage provides appSettings.language,
+                        LocalAppSettingsManager provides settingsManager
+                    ) {
+                        FinDataApp(
+                            settingsManager = settingsManager,
+                            onRecalibrateViewport = {
+                                SharedPrefsViewportProfileStorage(this@MainActivity).clear()
+                                recalibrationNonce++
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -141,11 +187,18 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun FinDataApp(
     viewModel: FinDataViewModel = viewModel(),
-    updateCoordinator: AppUpdateCoordinator? = null
+    updateCoordinator: AppUpdateCoordinator? = null,
+    settingsManager: AppSettingsManager? = null,
+    onRecalibrateViewport: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val activeSettingsManager = settingsManager ?: LocalAppSettingsManager.current ?: remember(context) {
+        AppSettingsManager(context)
+    }
+    val appSettings by activeSettingsManager.settings.collectAsStateWithLifecycle()
+    val lang = appSettings.language
 
     val coordinator = remember(context, updateCoordinator) {
         updateCoordinator ?: AppUpdateCoordinator.createDefault(context)
@@ -261,16 +314,16 @@ fun FinDataApp(
             }.getOrNull()
 
             if (rawText.isNullOrBlank()) {
-                showMessage("Не вдалося прочитати вибраний файл.")
+                showMessage(lang.pick("Не вдалося прочитати вибраний файл.", "Could not read the selected file."))
             } else {
                 viewModel.importLessonsJson(rawText) { res ->
                     val msg = buildString {
-                        if (res.lessonsAdded > 0) append("Додано уроків: ${res.lessonsAdded}")
+                        if (res.lessonsAdded > 0) append(lang.pick("Додано уроків: ${res.lessonsAdded}", "Lessons added: ${res.lessonsAdded}"))
                         if (res.progressRestored > 0) {
                             if (isNotEmpty()) append(" · ")
-                            append("Відновлено прогрес: ${res.progressRestored}")
+                            append(lang.pick("Відновлено прогрес: ${res.progressRestored}", "Progress restored: ${res.progressRestored}"))
                         }
-                        if (isEmpty()) append("Імпорт завершено")
+                        if (isEmpty()) append(lang.pick("Імпорт завершено", "Import complete"))
                     }
                     showMessage(msg)
                 }
@@ -291,7 +344,11 @@ fun FinDataApp(
                 }
             }.isSuccess
             showMessage(
-                if (saved) "Бекап прогресу збережено у JSON" else "Помилка збереження файлу"
+                if (saved) {
+                    lang.pick("Бекап прогресу збережено у JSON", "Progress backup saved to JSON")
+                } else {
+                    lang.pick("Помилка збереження файлу", "Failed to save file")
+                }
             )
         }
     }
@@ -327,6 +384,7 @@ fun FinDataApp(
                         ) {
                             NavItemSpec.entries.forEach { item ->
                                 val selected = uiState.selectedTab == item.tab
+                                val itemLabel = item.label(lang)
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = {
@@ -336,12 +394,12 @@ fun FinDataApp(
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                            contentDescription = item.label
+                                            contentDescription = itemLabel
                                         )
                                     },
                                     label = {
                                         Text(
-                                            text = item.label,
+                                            text = itemLabel,
                                             style = MaterialTheme.typography.labelMedium
                                         )
                                     },
@@ -372,6 +430,7 @@ fun FinDataApp(
                     ) {
                         NavItemSpec.entries.forEach { item ->
                             val selected = uiState.selectedTab == item.tab
+                            val itemLabel = item.label(lang)
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = {
@@ -381,12 +440,12 @@ fun FinDataApp(
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                        contentDescription = item.label
+                                        contentDescription = itemLabel
                                     )
                                 },
                                 label = {
                                     Text(
-                                        text = item.label,
+                                        text = itemLabel,
                                         style = MaterialTheme.typography.labelMedium
                                     )
                                 },
@@ -433,7 +492,16 @@ fun FinDataApp(
                             },
                             isAnyAudioEnabled = audioSettings.uiSfxEnabled ||
                                 audioSettings.lessonCuesEnabled ||
-                                audioSettings.visualMusicEnabled
+                                audioSettings.visualMusicEnabled,
+                            onOpenSettingsClick = {
+                                audioEngine.playSfx(AppSoundEffect.TAB_SWITCH)
+                                if (uiState.selectedTab == AppTab.SETTINGS) {
+                                    viewModel.selectTab(AppTab.TODAY)
+                                } else {
+                                    viewModel.selectTab(AppTab.SETTINGS)
+                                }
+                            },
+                            isSettingsActive = uiState.selectedTab == AppTab.SETTINGS
                         )
 
                         if (uiState.isLoading) {
@@ -477,10 +545,10 @@ fun FinDataApp(
                                         audioEngine.playSfx(sfx)
                                         viewModel.rateCurrentLesson(rating, correct)
                                         val msg = when (rating) {
-                                            com.example.data.model.FsrsRating.AGAIN -> "Повернули на повторення · +5 XP"
-                                            com.example.data.model.FsrsRating.HARD -> "Заплановано ближче повторення"
-                                            com.example.data.model.FsrsRating.GOOD -> "Чудово! FSRS оновив інтервал"
-                                            com.example.data.model.FsrsRating.EASY -> "Легко! Інтервал збільшено (+5 бонус XP)"
+                                            com.example.data.model.FsrsRating.AGAIN -> lang.pick("Повернули на повторення · +5 XP", "Queued for review · +5 XP")
+                                            com.example.data.model.FsrsRating.HARD -> lang.pick("Заплановано ближче повторення", "Scheduled closer review")
+                                            com.example.data.model.FsrsRating.GOOD -> lang.pick("Чудово! FSRS оновив інтервал", "Great! FSRS interval updated")
+                                            com.example.data.model.FsrsRating.EASY -> lang.pick("Легко! Інтервал збільшено (+5 бонус XP)", "Easy! Interval boosted (+5 bonus XP)")
                                         }
                                         showMessage(msg)
                                     },
@@ -489,9 +557,15 @@ fun FinDataApp(
                                             if (granted) audioEngine.playSfx(AppSoundEffect.STREAK_FANFARE)
                                             showMessage(
                                                 if (granted) {
-                                                    "Boss-аудит пройдено! +150 XP та +1 Заморозка серії"
+                                                    lang.pick(
+                                                        "Boss-аудит пройдено! +150 XP та +1 Заморозка серії",
+                                                        "Boss Audit passed! +150 XP & +1 Streak Freeze"
+                                                    )
                                                 } else {
-                                                    "Бонус за цього боса вже отримано раніше"
+                                                    lang.pick(
+                                                        "Бонус за цього боса вже отримано раніше",
+                                                        "Bonus for this boss was already claimed"
+                                                    )
                                                 }
                                             )
                                         }
@@ -500,17 +574,20 @@ fun FinDataApp(
                                         viewModel.setBacklogModeEnabled(enabled)
                                         showMessage(
                                             if (enabled) {
-                                                "Увімкнено розгрібання завалу (0 нових карток)"
+                                                lang.pick(
+                                                    "Увімкнено розгрібання завалу (0 нових карток)",
+                                                    "Backlog catch-up enabled (0 new cards)"
+                                                )
                                             } else {
-                                                "Нові картки знову ввімкнено"
+                                                lang.pick("Нові картки знову ввімкнено", "New cards re-enabled")
                                             }
                                         )
                                     },
                                     onClearPinnedLesson = viewModel::clearPinnedLesson,
                                     onStartQuickReview = viewModel::startQuickReviewAnyCard,
                                     onOpenLibraryTab = { viewModel.selectTab(AppTab.LIBRARY) },
-                                    onCopyCode = { code -> copyToClipboard("FinData Code", code, "Код скопійовано") },
-                                    onCopyPrompt = { prompt -> copyToClipboard("AI Audit Prompt", prompt, "Промпт скопійовано") },
+                                    onCopyCode = { code -> copyToClipboard("FinData Code", code, lang.pick("Код скопійовано", "Code copied")) },
+                                    onCopyPrompt = { prompt -> copyToClipboard("AI Audit Prompt", prompt, lang.pick("Промпт скопійовано", "Prompt copied")) },
                                     onAuditSearchChange = viewModel::updateAuditSearchQuery,
                                     onAuditTagSelect = viewModel::selectAuditTag,
                                     onToggleRedFlag = viewModel::toggleRedFlagCheck,
@@ -533,7 +610,7 @@ fun FinDataApp(
                                                 if (firstTime) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
                                             )
                                             if (firstTime) {
-                                                showMessage("Вправу треку виконано! +$xp XP")
+                                                showMessage(lang.pick("Вправу треку виконано! +$xp XP", "Track exercise completed! +$xp XP"))
                                             }
                                         }
                                     },
@@ -545,7 +622,7 @@ fun FinDataApp(
                                 AppTab.MENTOR -> AiMentorScreen(
                                     pendingPrefillPrompt = uiState.pendingMentorPrompt,
                                     onPrefillConsumed = viewModel::consumePendingMentorPrompt,
-                                    onCopyCode = { code -> copyToClipboard("Mentor Code", code, "Код скопійовано") },
+                                    onCopyCode = { code -> copyToClipboard("Mentor Code", code, lang.pick("Код скопійовано", "Code copied")) },
                                     onOpenLessonById = viewModel::openLessonFromLibrary,
                                     onShowMessage = ::showMessage
                                 )
@@ -561,7 +638,7 @@ fun FinDataApp(
                                         onSearchQueryChange = viewModel::updateAuditSearchQuery,
                                         onSelectTag = viewModel::selectAuditTag,
                                         onToggleRedFlag = viewModel::toggleRedFlagCheck,
-                                        onCopyPrompt = { prompt -> copyToClipboard("AI Audit Prompt", prompt, "Промпт скопійовано") },
+                                        onCopyPrompt = { prompt -> copyToClipboard("AI Audit Prompt", prompt, lang.pick("Промпт скопійовано", "Prompt copied")) },
                                         onOpenLesson = viewModel::openLessonFromLibrary,
                                         showHeaderBanner = true
                                     )
@@ -573,6 +650,7 @@ fun FinDataApp(
                                         lessons = uiState.lessons,
                                         progressMap = uiState.progressMap,
                                         showImportDialog = uiState.showImportDialog,
+                                        isWave2AutoUnlocked = uiState.isWave2AutoUnlocked,
                                         lastImportResult = uiState.lastImportResult,
                                         onOpenLesson = viewModel::openLessonFromLibrary,
                                         onOpenImportDialog = { viewModel.setShowImportDialog(true) },
@@ -580,12 +658,12 @@ fun FinDataApp(
                                         onImportJsonText = { rawJson ->
                                             viewModel.importLessonsJson(rawJson) { res ->
                                                 val msg = buildString {
-                                                    if (res.lessonsAdded > 0) append("Додано уроків: ${res.lessonsAdded}")
+                                                    if (res.lessonsAdded > 0) append(lang.pick("Додано уроків: ${res.lessonsAdded}", "Lessons added: ${res.lessonsAdded}"))
                                                     if (res.progressRestored > 0) {
                                                         if (isNotEmpty()) append(" · ")
-                                                        append("Відновлено прогрес: ${res.progressRestored}")
+                                                        append(lang.pick("Відновлено прогрес: ${res.progressRestored}", "Progress restored: ${res.progressRestored}"))
                                                     }
-                                                    if (isEmpty()) append("Імпорт завершено")
+                                                    if (isEmpty()) append(lang.pick("Імпорт завершено", "Import complete"))
                                                 }
                                                 showMessage(msg)
                                             }
@@ -601,9 +679,53 @@ fun FinDataApp(
                                         },
                                         onCopyBackupToClipboard = {
                                             viewModel.exportBackupJson { json ->
-                                                copyToClipboard("FinData Backup", json, "JSON-бекап скопійовано в буфер")
+                                                copyToClipboard(
+                                                    "FinData Backup",
+                                                    json,
+                                                    lang.pick("JSON-бекап скопійовано в буфер", "JSON backup copied to clipboard")
+                                                )
                                             }
                                         }
+                                    )
+                                }
+
+                                AppTab.SETTINGS -> {
+                                    BackHandler { viewModel.selectTab(AppTab.TODAY) }
+                                    SettingsScreen(
+                                        settings = appSettings,
+                                        audioSettings = audioSettings,
+                                        streakState = uiState.streakState,
+                                        onSetLanguage = activeSettingsManager::setLanguage,
+                                        onSetThemeMode = activeSettingsManager::setThemeMode,
+                                        onSetAccentColor = activeSettingsManager::setAccentColor,
+                                        onSetFontFamily = activeSettingsManager::setFontFamily,
+                                        onSetCornerStyle = activeSettingsManager::setCornerStyle,
+                                        onSetUiScale = activeSettingsManager::setUiScaleMultiplier,
+                                        onSetFontScale = activeSettingsManager::setFontScaleMultiplier,
+                                        onToggleUiSfx = audioEngine::setUiSfxEnabled,
+                                        onToggleLessonCues = audioEngine::setLessonCuesEnabled,
+                                        onToggleVisualMusic = audioEngine::setVisualMusicEnabled,
+                                        onUpdateDailyNewCardLimit = viewModel::setDailyNewCardLimit,
+                                        onToggleBacklogMode = viewModel::setBacklogModeEnabled,
+                                        onRecalibrateScreen = {
+                                            onRecalibrateViewport()
+                                            showMessage(
+                                                lang.pick(
+                                                    "Калібрування екрану оновлено під поточні пікселі",
+                                                    "Screen calibration refreshed for current pixels"
+                                                )
+                                            )
+                                        },
+                                        onResetDefaults = {
+                                            activeSettingsManager.resetToDefaults()
+                                            showMessage(
+                                                lang.pick(
+                                                    "Налаштування вигляду скинуто до стандартних",
+                                                    "Appearance settings reset to defaults"
+                                                )
+                                            )
+                                        },
+                                        onBack = { viewModel.selectTab(AppTab.TODAY) }
                                     )
                                 }
 
@@ -617,12 +739,12 @@ fun FinDataApp(
                                                         if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
                                                     )
                                                     if (awarded) {
-                                                        showMessage("Місію пройдено! +$xp XP нараховано")
+                                                        showMessage(lang.pick("Місію пройдено! +$xp XP нараховано", "Mission cleared! +$xp XP awarded"))
                                                     }
                                                 }
                                             },
                                             onCopyCode = { code ->
-                                                copyToClipboard("JOIN-Рентген SQL", code, "T-SQL скопійовано")
+                                                copyToClipboard("JOIN-Xray SQL", code, lang.pick("T-SQL скопійовано", "T-SQL copied"))
                                             },
                                             onBack = viewModel::closeLab
                                         )
@@ -635,12 +757,12 @@ fun FinDataApp(
                                                         if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
                                                     )
                                                     if (awarded) {
-                                                        showMessage("Місію пройдено! +$xp XP нараховано")
+                                                        showMessage(lang.pick("Місію пройдено! +$xp XP нараховано", "Mission cleared! +$xp XP awarded"))
                                                     }
                                                 }
                                             },
                                             onCopyCode = { code ->
-                                                copyToClipboard("Power Query M", code, "M-код скопійовано")
+                                                copyToClipboard("Power Query M", code, lang.pick("M-код скопійовано", "M code copied"))
                                             },
                                             onBack = viewModel::closeLab
                                         )
@@ -653,7 +775,7 @@ fun FinDataApp(
                                                         if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
                                                     )
                                                     if (awarded) {
-                                                        showMessage("Місію пройдено! +$xp XP нараховано")
+                                                        showMessage(lang.pick("Місію пройдено! +$xp XP нараховано", "Mission cleared! +$xp XP awarded"))
                                                     }
                                                 }
                                             },
@@ -668,7 +790,7 @@ fun FinDataApp(
                                                         if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
                                                     )
                                                     if (awarded) {
-                                                        showMessage("Місію пройдено! +$xp XP нараховано")
+                                                        showMessage(lang.pick("Місію пройдено! +$xp XP нараховано", "Mission cleared! +$xp XP awarded"))
                                                     }
                                                 }
                                             },
@@ -685,7 +807,22 @@ fun FinDataApp(
                                                         if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
                                                     )
                                                     if (awarded) {
-                                                        showMessage("Місію пройдено! +$xp XP нараховано")
+                                                        showMessage(lang.pick("Місію пройдено! +$xp XP нараховано", "Mission cleared! +$xp XP awarded"))
+                                                    }
+                                                }
+                                            },
+                                            onBack = viewModel::closeLab
+                                        )
+
+                                        LAB_ID_WAVE2_MASTER -> Wave2MasterLabScreen(
+                                            completedLabMissions = uiState.completedLabMissions,
+                                            onMissionSolved = { missionId, xp ->
+                                                viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    audioEngine.playSfx(
+                                                        if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
+                                                    )
+                                                    if (awarded) {
+                                                        showMessage(lang.pick("Місію Хвилі 2 пройдено! +$xp XP нараховано", "Wave 2 mission cleared! +$xp XP awarded"))
                                                     }
                                                 }
                                             },
@@ -731,37 +868,44 @@ fun FinDataApp(
 
 private enum class NavItemSpec(
     val tab: AppTab,
-    val label: String,
+    val labelUk: String,
+    val labelEn: String,
     val selectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
     val unselectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
     val testTag: String
 ) {
     TODAY(
         tab = AppTab.TODAY,
-        label = "Сьогодні",
+        labelUk = "Сьогодні",
+        labelEn = "Today",
         selectedIcon = Icons.Filled.Bolt,
         unselectedIcon = Icons.Outlined.Bolt,
         testTag = "nav_tab_today"
     ),
     TRACKS(
         tab = AppTab.TRACKS,
-        label = "Треки",
+        labelUk = "Треки",
+        labelEn = "Tracks",
         selectedIcon = Icons.Filled.Code,
         unselectedIcon = Icons.Outlined.Code,
         testTag = "nav_tab_tracks"
     ),
     MENTOR(
         tab = AppTab.MENTOR,
-        label = "Ментор",
+        labelUk = "Ментор",
+        labelEn = "Mentor",
         selectedIcon = Icons.Filled.AutoAwesome,
         unselectedIcon = Icons.Outlined.AutoAwesome,
         testTag = "nav_tab_mentor"
     ),
     ARENA(
         tab = AppTab.ARENA,
-        label = "Арена",
+        labelUk = "Арена",
+        labelEn = "Arena",
         selectedIcon = Icons.Filled.SportsEsports,
         unselectedIcon = Icons.Outlined.SportsEsports,
         testTag = "nav_tab_arena"
-    )
+    );
+
+    fun label(language: AppLanguage): String = language.pick(labelUk, labelEn)
 }
