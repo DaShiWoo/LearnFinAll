@@ -219,6 +219,8 @@ window.__finStageSync = function(stepIdx, isPlay, spd) {
 
 let last = performance.now();
 function loop(now) {
+  if (document.hidden || !playing) { last = now; setTimeout(() => requestAnimationFrame(typeof tick === "function" ? tick : loop), 180); return; }
+  if (now - last < 32) { requestAnimationFrame(typeof tick === "function" ? tick : loop); return; }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (playing) phase = (phase + dt * 0.42 * speed) % 1;

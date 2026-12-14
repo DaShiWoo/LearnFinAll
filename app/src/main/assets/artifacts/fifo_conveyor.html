@@ -138,9 +138,15 @@ window.__finStageSync = function(stepIdx, isPlay) {
   setMethod(stepIdx >= 2 ? 'avg' : 'fifo');
 };
 
-function loop() {
-  if (playing) {
-    offset = (offset + 0.6) % 20;
+let lastFrame = 0;
+function loop(now) {
+  if (document.hidden || !playing) {
+    setTimeout(() => requestAnimationFrame(loop), 180);
+    return;
+  }
+  if (now - lastFrame >= 32) {
+    lastFrame = now;
+    offset = (offset + 1.1) % 20;
     document.getElementById('beltDash').setAttribute('stroke-dashoffset', (-offset).toFixed(1));
   }
   requestAnimationFrame(loop);

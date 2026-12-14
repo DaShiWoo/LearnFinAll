@@ -22,7 +22,7 @@
     <svg viewBox="0 0 420 256" preserveAspectRatio="xMidYMid meet">
       <defs>
         <pattern id="g" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#1D2B45"/></pattern>
-        <filter id="gl"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        
       </defs>
       <rect width="420" height="256" fill="url(#g)"/>
 
@@ -142,6 +142,8 @@ window.__finStageSync = function(stepIdx, isPlay, spd) {
 
 let last = performance.now();
 function loop(now) {
+  if (document.hidden || !playing) { last = now; setTimeout(() => requestAnimationFrame(typeof tick === "function" ? tick : loop), 180); return; }
+  if (now - last < 32) { requestAnimationFrame(typeof tick === "function" ? tick : loop); return; }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (playing) t = (t + dt * (fast ? 0.52 : 0.14) * speed) % 1;

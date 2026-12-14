@@ -24,7 +24,7 @@
     <svg viewBox="0 0 420 254" preserveAspectRatio="xMidYMid meet">
       <defs>
         <pattern id="p" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#1D2B45"/></pattern>
-        <filter id="gl"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        
       </defs>
       <rect width="420" height="254" fill="url(#p)"/>
 
@@ -36,7 +36,7 @@
       <text id="cutLabel" x="90" y="58" text-anchor="middle" fill="#FDA4AF" font-size="10.5" font-weight="800">−200 ₴ ЗНИЖКА</text>
 
       <!-- Laser Scissor Line -->
-      <line id="laserLine" x1="20" y1="74" x2="162" y2="74" stroke="#FB7185" stroke-width="2.2" filter="url(#gl)"/>
+      <line id="laserLine" x1="20" y1="74" x2="162" y2="74" stroke="#FB7185" stroke-width="2.2"/>
       <text id="scissor" x="14" y="78" font-size="13">✂️</text>
 
       <!-- Surviving Profit Block (shrinks dramatically!) -->
@@ -157,9 +157,15 @@ window.__finStageSync = function(stepIdx, isPlay) {
   else setDisc(35);
 };
 
-function pulse() {
-  t += 0.04;
-  if (disc > 0 && playing) {
+let lastPulse = 0;
+function pulse(now) {
+  if (document.hidden || !playing || disc <= 0) {
+    setTimeout(() => requestAnimationFrame(pulse), 180);
+    return;
+  }
+  if (now - lastPulse >= 32) {
+    lastPulse = now;
+    t += 0.08;
     const sx = 12 + Math.sin(t) * 6;
     document.getElementById('scissor').setAttribute('x', sx.toFixed(1));
   }
