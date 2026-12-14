@@ -24,15 +24,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -42,6 +38,8 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloseFullscreen
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -75,8 +73,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.audio.AppSoundEffect
+import com.example.audio.LocalAudioEngine
 import com.example.data.model.VisualSpec
 import com.example.data.model.VisualStep
 import com.example.ui.theme.Amber400
@@ -106,13 +105,13 @@ internal val SUPPORTED_VISUAL_ARCHETYPES = setOf(
     "artifact"
 )
 
-private enum class VisualRenderMode {
+internal enum class VisualRenderMode {
     INTERACTIVE_CANVAS, // Engine 2: Interactive SVG/HTML5 Scribing & Live Sandbox
     NATIVE_ACTOR_2D,    // Engine 1: Native 60fps Compose 2D Actor & Bezier Packet Stage
     DATA_BREAKDOWN      // Structured step-by-step metric breakdown
 }
 
-private enum class PlaybackSpeed(val label: String, val durationFactor: Float, val ttsRate: Float) {
+internal enum class PlaybackSpeed(val label: String, val durationFactor: Float, val ttsRate: Float) {
     SLOW("0.75×", 1.35f, 0.86f),
     NORMAL("1×", 1.0f, 1.0f),
     FAST("1.5×", 0.68f, 1.24f);
@@ -282,13 +281,23 @@ fun VisualExplainerPlayer(
 
     val sceneProgress = remember(spec.title, spec.archetype) { Animatable(0f) }
     val narrator = remember(spec.title, spec.archetype) { SceneNarrator(context) }
+    val audioEngine = LocalAudioEngine.current
+    val audioSettings = audioEngine?.settings?.collectAsStateWithLifecycle()?.value
+    val musicEnabled = audioSettings?.visualMusicEnabled ?: false
 
-    DisposableEffect(narrator) {
-        onDispose { narrator.shutdown() }
+    DisposableEffect(narrator, audioEngine) {
+        onDispose {
+            narrator.shutdown()
+            audioEngine?.setTtsDucking(false)
+            audioEngine?.setVisualMusicState(isPlaying = false, metricTone = null)
+        }
     }
 
     LaunchedEffect(voiceEnabled, isPlaying) {
-        if (!voiceEnabled || !isPlaying) narrator.stop()
+        if (!voiceEnabled || !isPlaying) {
+            narrator.stop()
+            audioEngine?.setTtsDucking(false)
+        }
     }
 
     val safeIndex = activeStepIndex.coerceIn(0, effectiveSteps.lastIndex)
@@ -303,10 +312,25 @@ fun VisualExplainerPlayer(
         baseStep
     }
 
+    // Sync adaptive lo-fi coding synth with active visual scene & semantic tone
+    LaunchedEffect(audioEngine, isPlaying, activeStep.metricTone, musicEnabled) {
+        audioEngine?.setVisualMusicState(
+            isPlaying = isPlaying,
+            metricTone = activeStep.metricTone
+        )
+    }
+
+    // Play synchronized attention earcon when a scene starts or changes
+    LaunchedEffect(audioEngine, spec.title, safeIndex, sceneRestartNonce, selectedSandboxIndex, isPlaying) {
+        if (isPlaying) {
+            audioEngine?.playSceneCueForTone(activeStep.metricTone)
+        }
+    }
+
     // Deterministic Remotion-style frame clock:
     // - Scene changes / explicit replays ALWAYS snap cleanly to frame 0f before animating!
     // - Freezing pause preserves exact sceneProgress.value; resuming continues smoothly to 1f!
-    // - When Voiceover is enabled, waits for narration completion before moving to next scene!
+    // - When Voiceover is enabled, automatically ducks background music & waits for speech!
     LaunchedEffect(
         spec.title,
         spec.archetype,
@@ -333,6 +357,7 @@ fun VisualExplainerPlayer(
         val remainingMs = ((1f - startFrom) * totalMs).toInt().coerceAtLeast(220)
 
         val speechDone = if (voiceEnabled && startFrom < 0.15f) {
+            audioEngine?.setTtsDucking(true)
             narrator.speak("${activeStep.label}. ${activeStep.caption}", speed.ttsRate)
         } else {
             null
@@ -345,6 +370,7 @@ fun VisualExplainerPlayer(
 
         if (speechDone != null && voiceEnabled) {
             withTimeoutOrNull(8_000L) { speechDone.await() }
+            audioEngine?.setTtsDucking(false)
         }
 
         if (autoAdvance && selectedSandboxIndex == null && safeIndex < effectiveSteps.lastIndex) {
@@ -401,6 +427,10 @@ fun VisualExplainerPlayer(
         renderMode
     }
 
+    val toggleMusic: () -> Unit = {
+        audioEngine?.setVisualMusicEnabled(!musicEnabled)
+    }
+
     VisualPlayerSurface(
         spec = spec,
         steps = effectiveSteps,
@@ -411,6 +441,7 @@ fun VisualExplainerPlayer(
         isPlaying = isPlaying,
         speed = speed,
         voiceEnabled = voiceEnabled,
+        musicEnabled = musicEnabled,
         isFullscreen = false,
         suspendInlineWebView = isFullscreen,
         renderMode = effectiveMode,
@@ -418,6 +449,7 @@ fun VisualExplainerPlayer(
         showDataBreakdownTab = showDataBreakdownTab,
         selectedSandboxIndex = selectedSandboxIndex,
         onSelectRenderMode = { mode ->
+            audioEngine?.playSfx(AppSoundEffect.TAB_SWITCH)
             renderMode = mode
             sceneRestartNonce++
         },
@@ -426,79 +458,70 @@ fun VisualExplainerPlayer(
             renderMode = VisualRenderMode.NATIVE_ACTOR_2D
         },
         onSelectSandbox = { idx ->
+            audioEngine?.playSfx(AppSoundEffect.UI_TAP)
             selectedSandboxIndex = idx
             sceneRestartNonce++
             isPlaying = true
         },
         onTogglePlayPause = togglePlayPause,
-        onCycleSpeed = { speed = speed.next() },
+        onCycleSpeed = {
+            audioEngine?.playSfx(AppSoundEffect.UI_TAP)
+            speed = speed.next()
+        },
         onToggleVoice = toggleVoiceover,
-        onToggleFullscreen = { isFullscreen = true },
+        onToggleMusic = toggleMusic,
+        onToggleFullscreen = {
+            audioEngine?.playSfx(AppSoundEffect.UI_TAP)
+            isFullscreen = true
+        },
         onSelectScene = { idx, keepAuto -> jumpToScene(idx, keepAuto) },
         modifier = modifier
     )
 
     if (isFullscreen) {
-        Dialog(
-            onDismissRequest = { isFullscreen = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF04070E))
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    VisualPlayerSurface(
-                        spec = spec,
-                        steps = effectiveSteps,
-                        step = activeStep,
-                        safeIndex = safeIndex,
-                        totalSteps = totalSteps,
-                        sceneProgress = sceneProgress.value.coerceIn(0f, 1f),
-                        isPlaying = isPlaying,
-                        speed = speed,
-                        voiceEnabled = voiceEnabled,
-                        isFullscreen = true,
-                        suspendInlineWebView = false,
-                        renderMode = effectiveMode,
-                        canvasAvailable = !canvasUnavailable,
-                        showDataBreakdownTab = showDataBreakdownTab,
-                        selectedSandboxIndex = selectedSandboxIndex,
-                        onSelectRenderMode = { mode ->
-                            renderMode = mode
-                            sceneRestartNonce++
-                        },
-                        onCanvasUnavailable = {
-                            canvasUnavailable = true
-                            renderMode = VisualRenderMode.NATIVE_ACTOR_2D
-                        },
-                        onSelectSandbox = { idx ->
-                            selectedSandboxIndex = idx
-                            sceneRestartNonce++
-                            isPlaying = true
-                        },
-                        onTogglePlayPause = togglePlayPause,
-                        onCycleSpeed = { speed = speed.next() },
-                        onToggleVoice = toggleVoiceover,
-                        onToggleFullscreen = { isFullscreen = false },
-                        onSelectScene = { idx, keepAuto -> jumpToScene(idx, keepAuto) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
+        FullscreenTheaterDialog(
+            spec = spec,
+            steps = effectiveSteps,
+            step = activeStep,
+            safeIndex = safeIndex,
+            totalSteps = totalSteps,
+            sceneProgress = sceneProgress.value.coerceIn(0f, 1f),
+            isPlaying = isPlaying,
+            speed = speed,
+            voiceEnabled = voiceEnabled,
+            musicEnabled = musicEnabled,
+            renderMode = effectiveMode,
+            canvasAvailable = !canvasUnavailable,
+            showDataBreakdownTab = showDataBreakdownTab,
+            selectedSandboxIndex = selectedSandboxIndex,
+            onSelectRenderMode = { mode ->
+                audioEngine?.playSfx(AppSoundEffect.TAB_SWITCH)
+                renderMode = mode
+                sceneRestartNonce++
+            },
+            onCanvasUnavailable = {
+                canvasUnavailable = true
+                renderMode = VisualRenderMode.NATIVE_ACTOR_2D
+            },
+            onSelectSandbox = { idx ->
+                audioEngine?.playSfx(AppSoundEffect.UI_TAP)
+                selectedSandboxIndex = idx
+                sceneRestartNonce++
+                isPlaying = true
+            },
+            onTogglePlayPause = togglePlayPause,
+            onCycleSpeed = {
+                audioEngine?.playSfx(AppSoundEffect.UI_TAP)
+                speed = speed.next()
+            },
+            onToggleVoice = toggleVoiceover,
+            onToggleMusic = toggleMusic,
+            onDismiss = {
+                audioEngine?.playSfx(AppSoundEffect.UI_TAP)
+                isFullscreen = false
+            },
+            onSelectScene = { idx, keepAuto -> jumpToScene(idx, keepAuto) }
+        )
     }
 }
 
@@ -514,6 +537,7 @@ private fun VisualPlayerSurface(
     isPlaying: Boolean,
     speed: PlaybackSpeed,
     voiceEnabled: Boolean,
+    musicEnabled: Boolean,
     isFullscreen: Boolean,
     suspendInlineWebView: Boolean,
     renderMode: VisualRenderMode,
@@ -526,6 +550,7 @@ private fun VisualPlayerSurface(
     onTogglePlayPause: () -> Unit,
     onCycleSpeed: () -> Unit,
     onToggleVoice: () -> Unit,
+    onToggleMusic: () -> Unit,
     onToggleFullscreen: () -> Unit,
     onSelectScene: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -988,6 +1013,29 @@ private fun VisualPlayerSurface(
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
+                    color = if (musicEnabled) SkyContainer else Slate850,
+                    border = BorderStroke(1.dp, if (musicEnabled) Sky400.copy(alpha = 0.7f) else Slate700),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onToggleMusic() }
+                        .testTag("visual_music_toggle_${spec.archetype}")
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (musicEnabled) Icons.Filled.MusicNote else Icons.Filled.MusicOff,
+                            contentDescription = if (musicEnabled) "Вимкнути фонову музику" else "Увімкнути фонову музику",
+                            tint = if (musicEnabled) Sky300 else TextMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
                     color = Slate850,
                     border = BorderStroke(1.dp, if (speed != PlaybackSpeed.NORMAL) Sky400.copy(alpha = 0.7f) else Slate700),
                     modifier = Modifier
@@ -1110,7 +1158,7 @@ private fun VisualPlayerSurface(
 }
 
 @Composable
-private fun EngineModeChip(
+internal fun EngineModeChip(
     label: String,
     icon: ImageVector,
     selected: Boolean,

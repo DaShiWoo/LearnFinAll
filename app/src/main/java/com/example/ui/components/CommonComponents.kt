@@ -18,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -125,6 +127,8 @@ fun FinDataTopHeader(
     onStreakClick: () -> Unit,
     onOpenLibraryClick: (() -> Unit)? = null,
     isLibraryActive: Boolean = false,
+    onOpenAudioClick: (() -> Unit)? = null,
+    isAnyAudioEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val goalReached = streakState.completedTodayCount >= streakState.dailyGoal
@@ -243,6 +247,33 @@ fun FinDataTopHeader(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (goalReached) Emerald400 else TextPrimary
                             )
+                        }
+                    }
+
+                    if (onOpenAudioClick != null) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (isAnyAudioEnabled) Slate800 else Slate850,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isAnyAudioEnabled) Sky400.copy(alpha = 0.55f) else Slate700
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(onClick = onOpenAudioClick)
+                                .testTag("header_audio_button")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isAnyAudioEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                    contentDescription = "Налаштування звуку та музики",
+                                    tint = if (isAnyAudioEnabled) Sky400 else TextMuted,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
 

@@ -15,4 +15,6 @@
     <string name="action_confused">Плутаюсь (повторити завтра)</string>
     <string name="import_lessons">Імпорт уроків (JSON)</string>
     <string name="export_progress">Експорт прогресу (JSON)</string>
+    <string name="play_store_update_url" translatable="false">https://play.google.com/store/apps/details?id=com.aistudio.findatagym.qkvrxz&amp;hl=en-US&amp;ah=lQpMVi6h_lDDr19lzNOh7qicc4Q</string>
+    <string name="update_manifest_url" translatable="false"></string>
 </resources>

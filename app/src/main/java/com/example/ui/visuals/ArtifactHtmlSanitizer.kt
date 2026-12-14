@@ -91,12 +91,37 @@ object ArtifactHtmlSanitizer {
             </style>
         """.trimIndent()
 
+        val viewportFitStyle = """
+            <style id="fin-viewport-fit">
+              html, body { width: 100%; height: 100%; overflow: hidden !important; }
+              .wrap { width: 100%; height: 100%; min-height: 0; overflow: hidden; }
+              .stage-box { flex: 1 1 0% !important; min-height: 0 !important; min-width: 0 !important; display: flex; align-items: center; justify-content: center; }
+              .stage-box > svg, svg { width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; display: block; }
+              .controls { flex: 0 0 auto; }
+              @media (max-height: 320px) {
+                .wrap { padding: 4px 6px 6px !important; gap: 4px !important; }
+                .controls { padding: 5px 8px !important; gap: 4px !important; }
+                .pill { padding: 4px 5px !important; font-size: 10px !important; }
+                .slider-row { font-size: 10px !important; }
+                .slider-row input[type=range] { height: 18px !important; }
+              }
+            </style>
+        """.trimIndent()
+
         val hasHead = Regex("""(?i)<\s*head\b[^>]*>""").containsMatchIn(cleaned)
         return if (hasHead) {
-            cleaned.replaceFirst(
+            var withHead = cleaned.replaceFirst(
                 Regex("""(?i)<\s*head\b[^>]*>"""),
                 "$0\n$cspMeta\n$viewportMeta\n$payloadScript"
             )
+            val hasClosingHead = Regex("""(?i)<\s*/\s*head\s*>""").containsMatchIn(withHead)
+            if (hasClosingHead) {
+                withHead = withHead.replaceFirst(
+                    Regex("""(?i)<\s*/\s*head\s*>"""),
+                    "$viewportFitStyle\n$0"
+                )
+            }
+            withHead
         } else {
             """
             <!DOCTYPE html>
@@ -106,6 +131,7 @@ object ArtifactHtmlSanitizer {
               $cspMeta
               $viewportMeta
               $baseGuardStyle
+              $viewportFitStyle
               $payloadScript
             </head>
             <body>

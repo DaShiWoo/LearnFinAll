@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -51,6 +50,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,13 +62,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.audio.AppSoundEffect
+import com.example.audio.FinDataAudioEngine
+import com.example.audio.LocalAudioEngine
 import com.example.data.mentor.configureAppCheck
 import com.example.data.model.AppTab
+import com.example.data.update.AndroidConnectivityProbe
+import com.example.data.update.AppUpdateCoordinator
+import com.example.data.update.UpdateLockState
 import com.example.ui.FinDataViewModel
+import com.example.ui.components.AudioControlsDialog
 import com.example.ui.components.FinDataTopHeader
 import com.example.ui.components.StreakFreezeDialog
+import com.example.ui.components.UpdateRequiredScreen
 import com.example.ui.labs.ArenaScreen
 import com.example.ui.labs.CfoSimulatorLabScreen
 import com.example.ui.labs.DetectiveBlitzLabScreen
@@ -83,6 +96,11 @@ import com.example.ui.mentor.AiMentorScreen
 import com.example.ui.screens.AiAuditContent
 import com.example.ui.screens.LibraryImportScreen
 import com.example.ui.screens.TodayScreen
+import com.example.ui.scaling.AndroidViewportPixelMeasurer
+import com.example.ui.scaling.LocalViewportMetrics
+import com.example.ui.scaling.SharedPrefsViewportProfileStorage
+import com.example.ui.scaling.VectorScaledViewport
+import com.example.ui.scaling.ViewportCalibrationManager
 import com.example.ui.tracks.TracksHubScreen
 import com.example.ui.theme.FinDataGymTheme
 import com.example.ui.theme.Sky300
@@ -106,9 +124,15 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
+        // One-time first-launch pixel-exact viewport calibration (portrait & landscape)
+        ViewportCalibrationManager(SharedPrefsViewportProfileStorage(this))
+            .resolveProfile(AndroidViewportPixelMeasurer.measure(this))
+
         setContent {
-            FinDataGymTheme {
-                FinDataApp()
+            VectorScaledViewport {
+                FinDataGymTheme {
+                    FinDataApp()
+                }
             }
         }
     }
@@ -116,13 +140,99 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun FinDataApp(
-    viewModel: FinDataViewModel = viewModel()
+    viewModel: FinDataViewModel = viewModel(),
+    updateCoordinator: AppUpdateCoordinator? = null
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+
+    val coordinator = remember(context, updateCoordinator) {
+        updateCoordinator ?: AppUpdateCoordinator.createDefault(context)
+    }
+    val updateLockState by coordinator.lockState.collectAsStateWithLifecycle()
+
+    val inAppUpdateLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) {
+        // Re-verify if user canceled or returned from Play update UI (lock remains enforced!)
+        scope.launch { coordinator.checkForUpdates(manualRetry = false) }
+    }
+
+    // Check for updates immediately on startup
+    LaunchedEffect(coordinator) {
+        coordinator.checkForUpdates(manualRetry = false)
+        if (coordinator.hasStalledNativeUpdate()) {
+            coordinator.tryLaunchNativePlayUpdate(inAppUpdateLauncher)
+        }
+    }
+
+    // Re-check silently on app resume and when network connectivity becomes available
+    DisposableEffect(lifecycleOwner, coordinator) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                scope.launch {
+                    coordinator.checkForUpdates(manualRetry = false)
+                    if (coordinator.hasStalledNativeUpdate()) {
+                        coordinator.tryLaunchNativePlayUpdate(inAppUpdateLauncher)
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        val unregisterNetwork = if (updateCoordinator == null) {
+            AndroidConnectivityProbe(context).registerOnAvailable {
+                scope.launch { coordinator.checkForUpdates(manualRetry = false) }
+            }
+        } else {
+            {}
+        }
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            unregisterNetwork()
+        }
+    }
+
+    when (val lock = updateLockState) {
+        is UpdateLockState.Blocked -> {
+            UpdateRequiredScreen(
+                state = lock,
+                onRetryCheck = {
+                    scope.launch { coordinator.checkForUpdates(manualRetry = true) }
+                },
+                onUpdateClick = {
+                    coordinator.tryLaunchNativePlayUpdate(inAppUpdateLauncher)
+                }
+            )
+            return
+        }
+        UpdateLockState.Unlocked -> Unit
+    }
+
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
     var pendingExportJson by remember { mutableStateOf<String?>(null) }
+    var showAudioDialog by remember { mutableStateOf(false) }
+
+    val audioEngine = remember(context) { FinDataAudioEngine(context) }
+    val audioSettings by audioEngine.settings.collectAsStateWithLifecycle()
+
+    DisposableEffect(lifecycleOwner, audioEngine) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> audioEngine.onAppForegrounded()
+                Lifecycle.Event.ON_PAUSE -> audioEngine.onAppBackgrounded()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            audioEngine.release()
+        }
+    }
 
     fun showMessage(message: String) {
         scope.launch {
@@ -137,6 +247,7 @@ fun FinDataApp(
     fun copyToClipboard(label: String, text: String, toastMessage: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+        audioEngine.playSfx(AppSoundEffect.UI_TAP)
         showMessage(toastMessage)
     }
 
@@ -185,8 +296,11 @@ fun FinDataApp(
         }
     }
 
+    val viewportMetrics = LocalViewportMetrics.current
+
+    CompositionLocalProvider(LocalAudioEngine provides audioEngine) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useNavigationRail = maxWidth >= 700.dp
+        val useNavigationRail = maxWidth >= 700.dp || viewportMetrics.isLandscape
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -215,7 +329,10 @@ fun FinDataApp(
                                 val selected = uiState.selectedTab == item.tab
                                 NavigationBarItem(
                                     selected = selected,
-                                    onClick = { viewModel.selectTab(item.tab) },
+                                    onClick = {
+                                        audioEngine.playSfx(AppSoundEffect.TAB_SWITCH)
+                                        viewModel.selectTab(item.tab)
+                                    },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
@@ -257,7 +374,10 @@ fun FinDataApp(
                             val selected = uiState.selectedTab == item.tab
                             NavigationRailItem(
                                 selected = selected,
-                                onClick = { viewModel.selectTab(item.tab) },
+                                onClick = {
+                                    audioEngine.playSfx(AppSoundEffect.TAB_SWITCH)
+                                    viewModel.selectTab(item.tab)
+                                },
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
@@ -290,20 +410,30 @@ fun FinDataApp(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .widthIn(max = 640.dp)
-                            .then(if (useNavigationRail) Modifier.statusBarsPadding() else Modifier)
+                            .widthIn(max = if (viewportMetrics.isLandscape) 820.dp else 640.dp)
                     ) {
                         FinDataTopHeader(
                             streakState = uiState.streakState,
-                            onStreakClick = { viewModel.setShowStreakDialog(true) },
+                            onStreakClick = {
+                                audioEngine.playSfx(AppSoundEffect.UI_TAP)
+                                viewModel.setShowStreakDialog(true)
+                            },
                             onOpenLibraryClick = {
+                                audioEngine.playSfx(AppSoundEffect.TAB_SWITCH)
                                 if (uiState.selectedTab == AppTab.LIBRARY) {
                                     viewModel.selectTab(AppTab.TODAY)
                                 } else {
                                     viewModel.selectTab(AppTab.LIBRARY)
                                 }
                             },
-                            isLibraryActive = uiState.selectedTab == AppTab.LIBRARY
+                            isLibraryActive = uiState.selectedTab == AppTab.LIBRARY,
+                            onOpenAudioClick = {
+                                audioEngine.playSfx(AppSoundEffect.UI_TAP)
+                                showAudioDialog = true
+                            },
+                            isAnyAudioEnabled = audioSettings.uiSfxEnabled ||
+                                audioSettings.lessonCuesEnabled ||
+                                audioSettings.visualMusicEnabled
                         )
 
                         if (uiState.isLoading) {
@@ -317,10 +447,34 @@ fun FinDataApp(
                             when (uiState.selectedTab) {
                                 AppTab.TODAY -> TodayScreen(
                                     uiState = uiState,
-                                    onSelectEnergyMode = viewModel::selectEnergyMode,
-                                    onSetCardStep = viewModel::setCardStep,
-                                    onSelectOption = viewModel::selectScenarioOption,
+                                    onSelectEnergyMode = { mode ->
+                                        audioEngine.playSfx(AppSoundEffect.TAB_SWITCH)
+                                        viewModel.selectEnergyMode(mode)
+                                    },
+                                    onSetCardStep = { step ->
+                                        audioEngine.playSfx(AppSoundEffect.UI_TAP)
+                                        viewModel.setCardStep(step)
+                                    },
+                                    onSelectOption = { optionId ->
+                                        val selected = uiState.activeLesson
+                                            ?.scenarioQuestion
+                                            ?.options
+                                            ?.firstOrNull { it.id == optionId }
+                                        when (selected?.isCorrect) {
+                                            true -> audioEngine.playSfx(AppSoundEffect.SUCCESS_XP)
+                                            false -> audioEngine.playSfx(AppSoundEffect.ERROR_SOFT)
+                                            null -> audioEngine.playSfx(AppSoundEffect.UI_TAP)
+                                        }
+                                        viewModel.selectScenarioOption(optionId)
+                                    },
                                     onRateLesson = { rating, correct ->
+                                        val sfx = when (rating) {
+                                            com.example.data.model.FsrsRating.AGAIN -> AppSoundEffect.ERROR_SOFT
+                                            com.example.data.model.FsrsRating.HARD -> AppSoundEffect.UI_TAP
+                                            com.example.data.model.FsrsRating.GOOD -> AppSoundEffect.SUCCESS_XP
+                                            com.example.data.model.FsrsRating.EASY -> AppSoundEffect.STREAK_FANFARE
+                                        }
+                                        audioEngine.playSfx(sfx)
                                         viewModel.rateCurrentLesson(rating, correct)
                                         val msg = when (rating) {
                                             com.example.data.model.FsrsRating.AGAIN -> "Повернули на повторення · +5 XP"
@@ -332,6 +486,7 @@ fun FinDataApp(
                                     },
                                     onClaimBossAuditReward = { lessonId ->
                                         viewModel.claimBossAuditReward(lessonId) { granted ->
+                                            if (granted) audioEngine.playSfx(AppSoundEffect.STREAK_FANFARE)
                                             showMessage(
                                                 if (granted) {
                                                     "Boss-аудит пройдено! +150 XP та +1 Заморозка серії"
@@ -374,6 +529,9 @@ fun FinDataApp(
                                             bestCode = bestCode,
                                             xpReward = xp
                                         ) { firstTime ->
+                                            audioEngine.playSfx(
+                                                if (firstTime) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
+                                            )
                                             if (firstTime) {
                                                 showMessage("Вправу треку виконано! +$xp XP")
                                             }
@@ -455,6 +613,9 @@ fun FinDataApp(
                                             completedLabMissions = uiState.completedLabMissions,
                                             onMissionSolved = { missionId, xp ->
                                                 viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    audioEngine.playSfx(
+                                                        if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
+                                                    )
                                                     if (awarded) {
                                                         showMessage("Місію пройдено! +$xp XP нараховано")
                                                     }
@@ -470,6 +631,9 @@ fun FinDataApp(
                                             completedLabMissions = uiState.completedLabMissions,
                                             onMissionSolved = { missionId, xp ->
                                                 viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    audioEngine.playSfx(
+                                                        if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
+                                                    )
                                                     if (awarded) {
                                                         showMessage("Місію пройдено! +$xp XP нараховано")
                                                     }
@@ -485,6 +649,9 @@ fun FinDataApp(
                                             completedLabMissions = uiState.completedLabMissions,
                                             onMissionSolved = { missionId, xp ->
                                                 viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    audioEngine.playSfx(
+                                                        if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
+                                                    )
                                                     if (awarded) {
                                                         showMessage("Місію пройдено! +$xp XP нараховано")
                                                     }
@@ -497,6 +664,9 @@ fun FinDataApp(
                                             completedLabMissions = uiState.completedLabMissions,
                                             onMissionSolved = { missionId, xp ->
                                                 viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    audioEngine.playSfx(
+                                                        if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
+                                                    )
                                                     if (awarded) {
                                                         showMessage("Місію пройдено! +$xp XP нараховано")
                                                     }
@@ -511,6 +681,9 @@ fun FinDataApp(
                                             onSaveBlitzHighScore = viewModel::updateBlitzHighScore,
                                             onMissionSolved = { missionId, xp ->
                                                 viewModel.awardLabXp(missionId, xp) { awarded ->
+                                                    audioEngine.playSfx(
+                                                        if (awarded) AppSoundEffect.STREAK_FANFARE else AppSoundEffect.SUCCESS_XP
+                                                    )
                                                     if (awarded) {
                                                         showMessage("Місію пройдено! +$xp XP нараховано")
                                                     }
@@ -521,7 +694,10 @@ fun FinDataApp(
 
                                         else -> ArenaScreen(
                                             completedLabMissions = uiState.completedLabMissions,
-                                            onOpenLab = viewModel::openLab
+                                            onOpenLab = { labId ->
+                                                audioEngine.playSfx(AppSoundEffect.UI_TAP)
+                                                viewModel.openLab(labId)
+                                            }
                                         )
                                     }
                                 }
@@ -532,12 +708,23 @@ fun FinDataApp(
             }
         }
     }
+    }
 
     if (uiState.showStreakDialog) {
         StreakFreezeDialog(
             streakState = uiState.streakState,
             onUpdateDailyNewCardLimit = viewModel::setDailyNewCardLimit,
             onDismiss = { viewModel.setShowStreakDialog(false) }
+        )
+    }
+
+    if (showAudioDialog) {
+        AudioControlsDialog(
+            settings = audioSettings,
+            onToggleUiSfx = audioEngine::setUiSfxEnabled,
+            onToggleLessonCues = audioEngine::setLessonCuesEnabled,
+            onToggleVisualMusic = audioEngine::setVisualMusicEnabled,
+            onDismiss = { showAudioDialog = false }
         )
     }
 }

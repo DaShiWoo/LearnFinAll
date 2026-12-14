@@ -13,6 +13,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,7 +89,7 @@ internal fun ArtifactWebStage(
     activeStepIndex: Int,
     isPlaying: Boolean,
     speedMultiplier: Float,
-    stageHeight: Dp = 360.dp,
+    stageHeight: Dp? = 360.dp,
     onUnavailable: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -172,17 +173,20 @@ internal fun ArtifactWebStage(
     }
 
     if (!webViewInitFailed) {
-        Box(
-            modifier = modifier
+        val boxModifier = if (stageHeight != null) {
+            modifier
                 .fillMaxWidth()
                 .height(stageHeight)
+        } else {
+            modifier.fillMaxSize()
+        }
+        Box(
+            modifier = boxModifier
                 .clip(RoundedCornerShape(16.dp))
                 .testTag("visual_artifact_canvas_${spec.archetype}")
         ) {
             AndroidView(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(stageHeight),
+                modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     try {
                         WebView(ctx).apply {

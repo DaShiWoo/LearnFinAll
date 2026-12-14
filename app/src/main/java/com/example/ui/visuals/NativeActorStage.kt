@@ -75,6 +75,7 @@ import com.example.ui.theme.Slate850
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlin.math.PI
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -330,7 +331,7 @@ internal fun NativeActorStage(
     sandboxModes: List<VisualSandboxMode> = emptyList(),
     selectedSandboxIndex: Int? = null,
     onSelectSandbox: (Int?) -> Unit = {},
-    stageHeight: Dp = 258.dp,
+    stageHeight: Dp? = 258.dp,
     modifier: Modifier = Modifier
 ) {
     val activeStep = if (selectedSandboxIndex != null && selectedSandboxIndex in sandboxModes.indices) {
@@ -343,25 +344,33 @@ internal fun NativeActorStage(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
+            .then(if (stageHeight == null) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
             .testTag("visual_native_actor_stage"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        BoxWithConstraints(
-            modifier = Modifier
+        val stageBoxModifier = if (stageHeight != null) {
+            Modifier
                 .fillMaxWidth()
                 .height(stageHeight)
-        ) {
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        }
+        BoxWithConstraints(modifier = stageBoxModifier) {
             val density = LocalDensity.current
             val widthPx = with(density) { maxWidth.toPx() }
             val heightPx = with(density) { maxHeight.toPx() }
-            val padX = with(density) { 64.dp.toPx() }
-            val padTop = with(density) { 42.dp.toPx() }
-            val padBottom = with(density) { 38.dp.toPx() }
+            val nodeScale = min(maxWidth.value / 340f, maxHeight.value / 240f).coerceIn(0.76f, 1.16f)
+            val cardW = (118f * nodeScale).dp
+            val cardH = (56f * nodeScale).dp
+            val padX = with(density) { (cardW / 2f + 6.dp).toPx() }
+            val padTop = with(density) { (36f * nodeScale).dp.toPx() }
+            val padBottom = with(density) { (32f * nodeScale).dp.toPx() }
 
             fun actorCenter(a: VisualActor): Offset {
-                val usableW = (widthPx - padX * 2f).coerceAtLeast(40f)
-                val usableH = (heightPx - padTop - padBottom).coerceAtLeast(40f)
+                val usableW = (widthPx - padX * 2f).coerceAtLeast(24f)
+                val usableH = (heightPx - padTop - padBottom).coerceAtLeast(24f)
                 return Offset(
                     x = padX + a.x.coerceIn(0f, 1f) * usableW,
                     y = padTop + a.y.coerceIn(0f, 1f) * usableH
@@ -486,10 +495,8 @@ internal fun NativeActorStage(
                 val popScale = 0.84f + 0.16f * easeOutBack(enter, overshoot = 1.25f)
                 val pulseBoost = if (actor.pulse) 1f + 0.028f * sin(t * 2f * PI.toFloat() * 2.5f) else 1f
                 val palette = resolveCinemaPalette(actor.tone)
-                val cardW = 122.dp
-                val cardH = 58.dp
-                val halfW = with(density) { (cardW / 2).toPx() }
-                val halfH = with(density) { (cardH / 2).toPx() }
+                val halfW = with(density) { (cardW / 2f).toPx() }
+                val halfH = with(density) { (cardH / 2f).toPx() }
                 val valueOdometer = animateOdometerText(actor.value, scenePhase(t, 0.14f + idx * 0.06f, 0.68f))
 
                 Surface(
@@ -506,7 +513,7 @@ internal fun NativeActorStage(
                                 y = (center.y - halfH).roundToInt().coerceIn(0, (heightPx - halfH * 2).roundToInt().coerceAtLeast(0))
                             )
                         }
-                        .widthIn(min = 108.dp, max = 134.dp)
+                        .widthIn(min = (96f * nodeScale).dp, max = (132f * nodeScale).dp)
                         .graphicsLayer {
                             scaleX = popScale * pulseBoost * actor.scale.coerceIn(0.8f, 1.2f)
                             scaleY = popScale * pulseBoost * actor.scale.coerceIn(0.8f, 1.2f)
